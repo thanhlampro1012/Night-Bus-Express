@@ -1,0 +1,16 @@
+# Roblox & Rojo build outputs
+*.rbxl.lock
+*.rbxlx.lock
+/build/
+
+# Python & temporary files
+__pycache__/
+*.pyc
+_temp/
+*.tmp
+
+# Secrets & OS metadata
+.env
+.env.*
+.DS_Store
+Thumbs.db
