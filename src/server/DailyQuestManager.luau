@@ -93,11 +93,9 @@ function DailyQuestManager.ProcessPlayerLogin(player: Player)
 			if player.Parent == Players then
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					string.format(
-						"ĐIỂM DANH NGÀY %d/7 THÀNH CÔNG! Nhận ngay +%d Vé Vàng!",
-						streakDay,
-						streakReward
-					),
+					if streakDay <= 1
+						then string.format("Chào bạn lên chuyến đêm. Tặng %d vé làm quen.", streakReward)
+						else string.format("Bạn trở lại ngày thứ %d liền. Tặng %d vé.", streakDay, streakReward),
 					Color3.fromRGB(255, 220, 85)
 				)
 			end
@@ -120,7 +118,7 @@ local function evaluateQuestCompletion(player: Player, profile: DataManager.Play
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
 			string.format(
-				"HOÀN THÀNH NHIỆM VỤ NGÀY: %s! Nhận +%d Vé Vàng!",
+				"Xong việc hôm nay: %s. Được %d vé.",
 				spec.Title,
 				spec.RewardTickets
 			),
@@ -207,7 +205,7 @@ function DailyQuestManager.AwardBadge(player: Player, badgeKey: string)
 		if okAward and player.Parent == Players then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"ĐẠT HUY HIỆU MỚI: " .. spec.DisplayName .. "!",
+				"Huy hiệu mới: " .. spec.DisplayName .. ".",
 				Color3.fromRGB(255, 225, 95)
 			)
 		end
@@ -244,11 +242,11 @@ function DailyQuestManager.UnlockAchievement(player: Player, achievementId: stri
 	DataManager.SyncMetaToClient(player)
 	DataManager.SavePlayer(player)
 	local skinSuffix = if #unlockedSkinNames > 0
-		then (" + Skin độc quyền: " .. table.concat(unlockedSkinNames, ", "))
+		then (" và xe " .. table.concat(unlockedSkinNames, ", "))
 		else ""
 	RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 		player,
-		string.format("MỞ KHÓA THÀNH TỰU: %s! (+%d Vé Vàng%s)", spec.Title, spec.RewardTickets, skinSuffix),
+		string.format("%s. Được %d vé%s.", spec.Title, spec.RewardTickets, skinSuffix),
 		Color3.fromRGB(255, 222, 85)
 	)
 end

@@ -61,6 +61,7 @@ export type PlayerProfile = {
 	RunRevives: number,
 	FriendCount: number,
 	ProcessedReceipts: { string },
+	PassengerLog: { [string]: number },
 	LoadedFromStore: boolean,
 }
 
@@ -118,6 +119,7 @@ local function createDefaultProfile(loadedOk: boolean): PlayerProfile
 		RunRevives = 0,
 		FriendCount = 0,
 		ProcessedReceipts = {},
+		PassengerLog = {},
 		LoadedFromStore = loadedOk,
 	}
 end
@@ -255,6 +257,14 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile?
 							end
 						end
 					end
+					if type(saved.PassengerLog) == "table" then
+						for guestId, count in pairs(saved.PassengerLog) do
+							local num = tonumber(count)
+							if num and num > 0 then
+								profile.PassengerLog[tostring(guestId)] = math.floor(num)
+							end
+						end
+					end
 					if type(saved.ProcessedReceipts) == "table" then
 						for _, rId in ipairs(saved.ProcessedReceipts) do
 							if type(rId) == "string" then
@@ -320,6 +330,7 @@ function DataManager.SyncMetaToClient(player: Player)
 		LoginStreak = profile.LoginStreak,
 		DailyQuests = profile.DailyQuests,
 		FriendCount = profile.FriendCount,
+		PassengerLog = profile.PassengerLog,
 		LowGraphicsMode = profile.LowGraphicsMode,
 		GraphicsQuality = profile.GraphicsQuality,
 		AmbientAudioMuted = profile.AmbientAudioMuted,
@@ -372,6 +383,7 @@ function DataManager.SavePlayer(player: Player): boolean
 		GraphicsQuality = profile.GraphicsQuality,
 		AmbientAudioMuted = profile.AmbientAudioMuted,
 		ProcessedReceipts = profile.ProcessedReceipts,
+		PassengerLog = profile.PassengerLog,
 	}
 
 	-- Dùng UpdateAsync hợp nhất an toàn quyền sở hữu & biên lai Robux để chống mất dữ liệu khi đổi server nhanh
@@ -440,6 +452,13 @@ function DataManager.SavePlayer(player: Player): boolean
 						end
 					end
 				end
+				if type(oldData.PassengerLog) == "table" then
+					for guestId, count in pairs(oldData.PassengerLog) do
+						local idStr = tostring(guestId)
+						profile.PassengerLog[idStr] =
+							math.max(math.floor(tonumber(count) or 0), profile.PassengerLog[idStr] or 0)
+					end
+				end
 				if type(oldData.ProcessedReceipts) == "table" then
 					for _, oldReceipt in ipairs(oldData.ProcessedReceipts) do
 						if type(oldReceipt) == "string" and not table.find(profile.ProcessedReceipts, oldReceipt) then
@@ -458,6 +477,7 @@ function DataManager.SavePlayer(player: Player): boolean
 				payload.LifetimeStats = profile.LifetimeStats
 				payload.RedeemedCodes = profile.RedeemedCodes
 				payload.ProcessedReceipts = profile.ProcessedReceipts
+				payload.PassengerLog = profile.PassengerLog
 				return payload
 			end)
 		end)
@@ -469,6 +489,17 @@ function DataManager.SavePlayer(player: Player): boolean
 	end
 	savingInProgress[player] = nil
 	return savedOk
+end
+
+-- Ghi khách vào sổ. Trả về true nếu đây là lần đầu gặp.
+function DataManager.RecordPassenger(player: Player, guestId: string): boolean
+	local profile = sessionProfiles[player]
+	if not profile then
+		return false
+	end
+	local before = profile.PassengerLog[guestId] or 0
+	profile.PassengerLog[guestId] = before + 1
+	return before == 0
 end
 
 function DataManager.HasProcessedReceipt(player: Player, purchaseId: string): boolean

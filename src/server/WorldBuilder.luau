@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Theme = require(Shared:WaitForChild("Theme"))
 
 local WorldBuilder = {}
 
@@ -133,33 +134,34 @@ local function ensureBusTrunk(busModel: Model, chassis: BasePart)
 		Name = "BusTrunk",
 		Size = Vector3.new(3.6, 2.6, 2.2),
 		CFrame = chassis.CFrame * CFrame.new(-3.2, 2.0, 10.6),
-		Color = Color3.fromRGB(58, 74, 96),
-		Material = Enum.Material.DiamondPlate,
+		Color = Color3.fromRGB(108, 88, 62),
+		Material = Enum.Material.WoodPlanks,
 	})
 
 	local trunkGui = Instance.new("BillboardGui")
 	trunkGui.Name = "TrunkStatusGui"
 	trunkGui.Size = UDim2.fromOffset(180, 42)
 	trunkGui.StudsOffset = Vector3.new(0, 2.4, 0)
-	trunkGui.MaxDistance = 42
+	trunkGui.MaxDistance = 18
 	trunkGui.AlwaysOnTop = false
 	trunkGui.Parent = trunk
 
 	local trunkLbl = Instance.new("TextLabel")
 	trunkLbl.Name = "TrunkLabel"
 	trunkLbl.Size = UDim2.fromScale(1, 1)
-	trunkLbl.BackgroundColor3 = Color3.fromRGB(18, 24, 34)
-	trunkLbl.BackgroundTransparency = 0.2
-	trunkLbl.Font = Enum.Font.GothamBold
-	trunkLbl.TextScaled = true
-	trunkLbl.TextColor3 = Color3.fromRGB(145, 225, 255)
-	trunkLbl.Text = "KHO CHUNG: 0/" .. tostring(GameConfig.BUS_TRUNK.MaxItems)
+	trunkLbl.BackgroundTransparency = 1
+	trunkLbl.Font = Theme.FONT.BodyBold
+	trunkLbl.TextSize = 16
+	trunkLbl.TextColor3 = Theme.COLOR.Bone
+	trunkLbl.TextStrokeColor3 = Theme.COLOR.Ink
+	trunkLbl.TextStrokeTransparency = 0.3
+	trunkLbl.Text = "Kho xe 0/" .. tostring(GameConfig.BUS_TRUNK.MaxItems)
 	trunkLbl.Parent = trunkGui
 
 	local storePrompt = Instance.new("ProximityPrompt")
 	storePrompt.Name = "StoreTrunkPrompt"
-	storePrompt.ActionText = "Cất Vật Phẩm Vào Kho"
-	storePrompt.ObjectText = "Kho Đồ Chung (0/" .. tostring(GameConfig.BUS_TRUNK.MaxItems) .. ")"
+	storePrompt.ActionText = "Cất đồ"
+	storePrompt.ObjectText = "Kho xe đang trống"
 	storePrompt.KeyboardKeyCode = Enum.KeyCode.E
 	storePrompt.HoldDuration = 0.25
 	storePrompt.MaxActivationDistance = 9
@@ -168,8 +170,8 @@ local function ensureBusTrunk(busModel: Model, chassis: BasePart)
 
 	local takePrompt = Instance.new("ProximityPrompt")
 	takePrompt.Name = "TakeTrunkPrompt"
-	takePrompt.ActionText = "Lấy Vật Phẩm Từ Kho"
-	takePrompt.ObjectText = "Kho Đồ Chung (Trống)"
+	takePrompt.ActionText = "Lấy đồ"
+	takePrompt.ObjectText = "Kho xe đang trống"
 	takePrompt.KeyboardKeyCode = Enum.KeyCode.R
 	takePrompt.HoldDuration = 0.25
 	takePrompt.MaxActivationDistance = 9
@@ -193,23 +195,8 @@ local function ensureSpecialCargoVisual(busModel: Model, chassis: BasePart): Bas
 		Material = Enum.Material.DiamondPlate,
 		Transparency = 1,
 	})
-	local badgeGui = Instance.new("BillboardGui")
-	badgeGui.Name = "CargoBadgeGui"
-	badgeGui.Size = UDim2.fromOffset(170, 34)
-	badgeGui.StudsOffset = Vector3.new(0, 2.2, 0)
-	badgeGui.MaxDistance = 70
+	local badgeGui = Theme.FloatingLabel(crate, "CargoBadgeGui", "Hàng gửi", Theme.COLOR.Sign, 2.2, 60)
 	badgeGui.Enabled = false
-	badgeGui.Parent = crate
-
-	local badgeLbl = Instance.new("TextLabel")
-	badgeLbl.Size = UDim2.fromScale(1, 1)
-	badgeLbl.BackgroundColor3 = Color3.fromRGB(45, 32, 14)
-	badgeLbl.BackgroundTransparency = 0.15
-	badgeLbl.Font = Enum.Font.GothamBold
-	badgeLbl.TextScaled = true
-	badgeLbl.TextColor3 = Color3.fromRGB(255, 220, 85)
-	badgeLbl.Text = "HÀNG ĐẶC BIỆT (+100 VÉ)"
-	badgeLbl.Parent = badgeGui
 
 	return crate
 end
@@ -260,10 +247,10 @@ local function buildBusVisualUpgrades(busModel: Model, chassis: BasePart, origin
 	dashLbl.Size = UDim2.fromScale(1, 1)
 	dashLbl.BackgroundColor3 = Color3.fromRGB(12, 26, 28)
 	dashLbl.BorderSizePixel = 0
-	dashLbl.Font = Enum.Font.Code
+	dashLbl.Font = Theme.FONT.Sign
 	dashLbl.TextScaled = true
 	dashLbl.TextColor3 = Color3.fromRGB(115, 250, 205)
-	dashLbl.Text = "0 KM/H | F:100% | B:100%"
+	dashLbl.Text = "0 km/h"
 	dashLbl.Parent = dashGui
 
 	createBusDecorPart(busModel, chassis, {
@@ -342,7 +329,7 @@ local function buildBusVisualUpgrades(busModel: Model, chassis: BasePart, origin
 	spokeWeld.Part1 = steeringSpoke
 	spokeWeld.Parent = steeringSpoke
 
-	-- 3. Hộp đèn LED bảng tên tuyến "TUYẾN ĐÊM 80 KM" trên nóc trước kính chắn gió
+	-- 3. Hộp đèn LED bảng tên tuyến "Sương Đêm 80 km" trên nóc trước kính chắn gió
 	createBusDecorPart(busModel, chassis, {
 		Name = "RouteSignHousing",
 		Size = Vector3.new(6.8, 1.35, 1.1),
@@ -370,10 +357,10 @@ local function buildBusVisualUpgrades(busModel: Model, chassis: BasePart, origin
 	ledLabel.Size = UDim2.fromScale(1, 1)
 	ledLabel.BackgroundColor3 = Color3.fromRGB(20, 14, 8)
 	ledLabel.BorderSizePixel = 0
-	ledLabel.Font = Enum.Font.GothamBlack
+	ledLabel.Font = Theme.FONT.Sign
 	ledLabel.TextScaled = true
 	ledLabel.TextColor3 = Color3.fromRGB(255, 195, 55)
-	ledLabel.Text = "TUYẾN ĐÊM 80 KM"
+	ledLabel.Text = "Sương Đêm 80 km"
 	ledLabel.Parent = ledGui
 
 	-- 4. Baga khung sắt chở hành lý trên mui xe
@@ -493,8 +480,8 @@ local function buildBusVisualUpgrades(busModel: Model, chassis: BasePart, origin
 			Name = tailInfo.Name,
 			Size = Vector3.new(1.6, 0.85, 0.25),
 			Position = origin + Vector3.new(tailInfo.X, 2.5, 13.08),
-			Color = Color3.fromRGB(130, 28, 28),
-			Material = Enum.Material.SmoothPlastic,
+			Color = Color3.fromRGB(150, 26, 24),
+			Material = Enum.Material.Neon,
 		})
 	end
 
@@ -623,11 +610,110 @@ local function buildBusVisualUpgrades(busModel: Model, chassis: BasePart, origin
 	plateLbl.Size = UDim2.fromScale(1, 1)
 	plateLbl.BackgroundColor3 = Color3.fromRGB(242, 240, 228)
 	plateLbl.BorderSizePixel = 0
-	plateLbl.Font = Enum.Font.GothamBlack
+	plateLbl.Font = Theme.FONT.Sign
 	plateLbl.TextScaled = true
 	plateLbl.TextColor3 = Color3.fromRGB(24, 28, 36)
 	plateLbl.Text = "80-NB 001"
 	plateLbl.Parent = plateGui
+
+	-- Đuôi xe: kính hậu hắt đèn trong khoang, dòng chào khách và bảng tuyến sáng đèn
+	local rearGlass = createBusDecorPart(busModel, chassis, {
+		Name = "RearWindowGlow",
+		Size = Vector3.new(8.2, 2.5, 0.14),
+		Position = origin + Vector3.new(0, 6.0, 13.05),
+		Color = Color3.fromRGB(255, 208, 138),
+		Material = Enum.Material.Neon,
+		Transparency = 0.12,
+	})
+	for barIdx, xBar in ipairs({ -2.05, 0, 2.05 }) do
+		createBusDecorPart(busModel, chassis, {
+			Name = "RearWindowBar_" .. tostring(barIdx),
+			Size = Vector3.new(0.18, 2.6, 0.22),
+			Position = origin + Vector3.new(xBar, 6.0, 13.08),
+			Color = Color3.fromRGB(60, 44, 34),
+		})
+	end
+	-- Bóng lưng ghế nhìn qua kính hậu
+	for headIdx, xHead in ipairs({ -3.1, -1.0, 3.1 }) do
+		createBusDecorPart(busModel, chassis, {
+			Name = "RearSeatShade_" .. tostring(headIdx),
+			Size = Vector3.new(1.2, 1.0, 0.1),
+			Position = origin + Vector3.new(xHead, 5.2, 13.13),
+			Color = Color3.fromRGB(92, 58, 40),
+		})
+	end
+	local rearLight = Instance.new("PointLight")
+	rearLight.Name = "RearWindowLight"
+	rearLight.Color = Color3.fromRGB(255, 200, 130)
+	rearLight.Brightness = 1.1
+	rearLight.Range = 16
+	rearLight.Shadows = false
+	rearLight.Parent = rearGlass
+
+	local rearBand = createBusDecorPart(busModel, chassis, {
+		Name = "RearSignBand",
+		Size = Vector3.new(8.8, 1.1, 0.14),
+		Position = origin + Vector3.new(0, 3.75, 13.06),
+		Color = Color3.fromRGB(226, 218, 200),
+	})
+	Theme.PaintSign(rearBand, Enum.NormalId.Back, "Nhà xe Sương Đêm", Theme.COLOR.Coach, Color3.fromRGB(226, 218, 200), 44)
+	local rearRoute = createBusDecorPart(busModel, chassis, {
+		Name = "RearRouteSign",
+		Size = Vector3.new(4.6, 0.85, 0.16),
+		Position = origin + Vector3.new(0, 7.75, 13.08),
+		Color = Color3.fromRGB(28, 22, 14),
+	})
+	Theme.PaintSign(rearRoute, Enum.NormalId.Back, "Bến xe về trạm thu phí", Theme.COLOR.Sign, Color3.fromRGB(28, 22, 14), 50)
+
+	for _, sideInfo in ipairs({
+		{ X = -6.03, Z = 0, Len = 14, Face = Enum.NormalId.Left },
+		{ X = 6.03, Z = 8, Len = 9.4, Face = Enum.NormalId.Right },
+	}) do
+		local sideSign = createBusDecorPart(busModel, chassis, {
+			Name = "SideNameSign",
+			Size = Vector3.new(0.08, 1.05, sideInfo.Len),
+			Position = origin + Vector3.new(sideInfo.X, 3.3, sideInfo.Z),
+			Transparency = 1,
+		})
+		Theme.PaintSign(sideSign, sideInfo.Face, "Nhà xe Sương Đêm", Color3.fromRGB(122, 34, 24), nil, 40)
+	end
+
+	-- Ba ghế dành cho khách đi đêm (không trùng ghế của tổ lái)
+	for idx, coord in ipairs({
+		Vector3.new(3.2, 1.3, -5.6),
+		Vector3.new(-3.2, 1.3, 1.5),
+		Vector3.new(3.2, 1.3, 4.5),
+	}) do
+		createBusDecorPart(busModel, chassis, {
+			Name = "GuestSeat_" .. tostring(idx),
+			Size = Vector3.new(2.4, 1.0, 2.2),
+			Position = origin + coord,
+			Color = Color3.fromRGB(134, 62, 48),
+			Material = Enum.Material.Fabric,
+		})
+		createBusDecorPart(busModel, chassis, {
+			Name = "GuestSeatBack_" .. tostring(idx),
+			Size = Vector3.new(2.35, 2.2, 0.38),
+			CFrame = CFrame.new(origin + coord + Vector3.new(0, 1.25, 0.98)) * CFrame.Angles(math.rad(-8), 0, 0),
+			Color = Color3.fromRGB(116, 50, 40),
+			Material = Enum.Material.Fabric,
+		})
+	end
+
+	-- Đồ treo gương chiếu hậu: bông cúc nhỏ
+	createBusDecorPart(busModel, chassis, {
+		Name = "MirrorCharmString",
+		Size = Vector3.new(0.05, 0.9, 0.05),
+		Position = origin + Vector3.new(0.4, 7.1, -11.6),
+		Color = Color3.fromRGB(180, 40, 34),
+	})
+	createBusDecorPart(busModel, chassis, {
+		Name = "MirrorCharmFlower",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(0.5, 0.5, 0.5),
+		Position = origin + Vector3.new(0.4, 6.5, -11.6),
+		Color = Color3.fromRGB(246, 206, 70),
+	})
 
 	-- 8. Trụ kính chắn gió & cột khung cửa sổ (A/B/C Pillars) tạo dáng thân xe khách liền khối
 	local pillarSpecs = {
@@ -813,13 +899,13 @@ local function buildBusVisualUpgrades(busModel: Model, chassis: BasePart, origin
 		})
 	end
 	for _, grabInfo in ipairs({
-		{ Name = "CabinGrabRailLeft", X = -2.4 },
-		{ Name = "CabinGrabRailRight", X = 2.4 },
+		{ Name = "CabinGrabRailLeft", X = -2.4, Z = 5.0, Len = 8.5 },
+		{ Name = "CabinGrabRailRight", X = 2.4, Z = 2.5, Len = 13.5 },
 	}) do
 		createBusDecorPart(busModel, chassis, {
 			Name = grabInfo.Name,
-			Size = Vector3.new(0.16, 0.16, 17.5),
-			Position = origin + Vector3.new(grabInfo.X, 7.42, 0.5),
+			Size = Vector3.new(0.16, 0.16, grabInfo.Len),
+			Position = origin + Vector3.new(grabInfo.X, 7.42, grabInfo.Z),
 			Color = Color3.fromRGB(175, 182, 195),
 			Material = Enum.Material.Metal,
 		})
@@ -879,28 +965,28 @@ end
 
 function WorldBuilder.SetupLighting()
 	Lighting.ClockTime = 0.5
-	Lighting.Brightness = 0.6
-	Lighting.Ambient = Color3.fromRGB(26, 31, 42)
-	Lighting.OutdoorAmbient = Color3.fromRGB(32, 38, 50)
+	Lighting.Brightness = 1.5
+	Lighting.Ambient = Color3.fromRGB(66, 72, 92)
+	Lighting.OutdoorAmbient = Color3.fromRGB(82, 92, 122)
 	Lighting.GlobalShadows = true
-	Lighting.FogStart = 35
-	Lighting.FogEnd = 240
-	Lighting.FogColor = Color3.fromRGB(36, 42, 54)
+	Lighting.FogStart = 60
+	Lighting.FogEnd = 420
+	Lighting.FogColor = Color3.fromRGB(58, 68, 92)
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmosphere.Density = 0.44
-	atmosphere.Offset = 0.1
-	atmosphere.Color = Color3.fromRGB(48, 55, 70)
-	atmosphere.Decay = Color3.fromRGB(25, 30, 40)
-	atmosphere.Glare = 0.15
-	atmosphere.Haze = 2.2
+	atmosphere.Density = 0.32
+	atmosphere.Offset = 0.08
+	atmosphere.Color = Color3.fromRGB(92, 106, 140)
+	atmosphere.Decay = Color3.fromRGB(44, 50, 74)
+	atmosphere.Glare = 0.1
+	atmosphere.Haze = 1.6
 	atmosphere.Parent = Lighting
 
 	local colorCorrection = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 		or Instance.new("ColorCorrectionEffect")
-	colorCorrection.Contrast = 0.14
-	colorCorrection.Saturation = -0.15
-	colorCorrection.TintColor = Color3.fromRGB(230, 238, 255)
+	colorCorrection.Contrast = 0.08
+	colorCorrection.Saturation = 0.04
+	colorCorrection.TintColor = Color3.fromRGB(244, 244, 255)
 	colorCorrection.Parent = Lighting
 
 	-- Hậu kỳ điện ảnh chuẩn (Client tự điều chỉnh cường độ theo 3 Mức Đồ Họa Thấp / Trung Bình / Cao)
@@ -930,9 +1016,9 @@ function WorldBuilder.EnsureStartDepot(): Folder
 
 	createPart({
 		Name = "DepotGround",
-		Size = Vector3.new(110, 2, 120),
-		Position = Vector3.new(0, -1, 10),
-		Color = Color3.fromRGB(58, 60, 66),
+		Size = Vector3.new(420, 2, 160),
+		Position = Vector3.new(0, -1.06, 30),
+		Color = Color3.fromRGB(94, 92, 88),
 		Material = Enum.Material.Concrete,
 		Parent = depot,
 	})
@@ -942,9 +1028,9 @@ function WorldBuilder.EnsureStartDepot(): Folder
 	spawnLoc.Anchored = true
 	spawnLoc.Size = Vector3.new(10, 1, 10)
 	spawnLoc.Position = Vector3.new(18, 0.5, 8)
-	spawnLoc.Color = Color3.fromRGB(75, 130, 95)
-	spawnLoc.Material = Enum.Material.Neon
-	spawnLoc.Transparency = 0.4
+	spawnLoc.Color = Color3.fromRGB(150, 140, 122)
+	spawnLoc.Material = Enum.Material.Concrete
+	spawnLoc.Transparency = 0
 	spawnLoc.Neutral = true
 	spawnLoc.Parent = depot
 
@@ -952,7 +1038,7 @@ function WorldBuilder.EnsureStartDepot(): Folder
 		Name = "StationPlatform",
 		Size = Vector3.new(22, 1, 36),
 		Position = Vector3.new(24, 0.5, 4),
-		Color = Color3.fromRGB(95, 92, 88),
+		Color = Color3.fromRGB(146, 136, 118),
 		Material = Enum.Material.Concrete,
 		Parent = depot,
 	})
@@ -975,8 +1061,8 @@ function WorldBuilder.EnsureStartDepot(): Folder
 		Parent = depot,
 	})
 	local depotLight = Instance.new("PointLight")
-	depotLight.Range = 42
-	depotLight.Brightness = 1.8
+	depotLight.Range = 48
+	depotLight.Brightness = 2.4
 	depotLight.Shadows = false
 	depotLight.Color = Color3.fromRGB(255, 220, 160)
 	depotLight.Parent = roofLightPart
@@ -1017,32 +1103,115 @@ function WorldBuilder.EnsureStartDepot(): Folder
 	})
 	bayStripe.CastShadow = false
 
+	local signRed = Theme.COLOR.Coach
 	local depotSign = createPart({
 		Name = "DepotHeaderSign",
-		Size = Vector3.new(0.5, 2.6, 26),
-		Position = Vector3.new(12.2, 13.8, 4),
-		Color = Color3.fromRGB(26, 30, 40),
-		Material = Enum.Material.Metal,
+		Size = Vector3.new(0.5, 3.2, 26),
+		Position = Vector3.new(11.8, 14.4, 4),
+		Color = signRed,
 		CanCollide = false,
 		Parent = depot,
 	})
 	depotSign.CastShadow = false
-	local depotGui = Instance.new("SurfaceGui")
-	depotGui.Face = Enum.NormalId.Left
-	depotGui.LightInfluence = 0
-	depotGui.Brightness = 1.6
-	depotGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	depotGui.PixelsPerStud = 36
-	depotGui.Parent = depotSign
-	local depotLbl = Instance.new("TextLabel")
-	depotLbl.Size = UDim2.fromScale(1, 1)
-	depotLbl.BackgroundColor3 = Color3.fromRGB(22, 26, 36)
-	depotLbl.BorderSizePixel = 0
-	depotLbl.Font = Enum.Font.GothamBlack
-	depotLbl.TextScaled = true
-	depotLbl.TextColor3 = Color3.fromRGB(255, 215, 85)
-	depotLbl.Text = "BẾN XE ĐÊM 0.0 KM  —  TUYẾN XUYÊN SƯƠNG 80 KM"
-	depotLbl.Parent = depotGui
+	Theme.PaintSign(depotSign, Enum.NormalId.Left, "Bến xe Sương Đêm", Theme.COLOR.Bone, signRed, 30)
+
+	-- Nhà chờ: tường sau, quầy vé sáng đèn, bảng giờ chạy
+	local backWall = createPart({
+		Name = "DepotBackWall",
+		Size = Vector3.new(1, 12, 36),
+		Position = Vector3.new(35.4, 7, 4),
+		Color = Color3.fromRGB(206, 178, 112),
+		Material = Enum.Material.Plaster,
+		Parent = depot,
+	})
+	backWall.CastShadow = false
+	createPart({
+		Name = "TicketBooth",
+		Size = Vector3.new(6, 9.4, 9),
+		Position = Vector3.new(31.5, 5.7, -7),
+		Color = Color3.fromRGB(140, 166, 150),
+		Material = Enum.Material.Plaster,
+		Parent = depot,
+	})
+	createPart({
+		Name = "TicketWindow",
+		Size = Vector3.new(0.3, 3, 5),
+		Position = Vector3.new(28.4, 6, -7),
+		Color = Color3.fromRGB(255, 220, 156),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Parent = depot,
+	})
+	local boothSign = createPart({
+		Name = "TicketSign",
+		Size = Vector3.new(0.3, 1.4, 5.4),
+		Position = Vector3.new(28.3, 8.8, -7),
+		Color = Color3.fromRGB(34, 104, 66),
+		CanCollide = false,
+		Parent = depot,
+	})
+	Theme.PaintSign(boothSign, Enum.NormalId.Left, "Bán vé", Theme.COLOR.Bone, Color3.fromRGB(34, 104, 66), 40)
+
+	-- Dãy nhà và cột đèn phía sau bến để khung cảnh không trống
+	for idx, info in ipairs({
+		{ X = -44, Z = -18, H = 9, W = 16, C = Color3.fromRGB(176, 122, 96), Lit = true },
+		{ X = -45, Z = 2, H = 12, W = 14, C = Color3.fromRGB(196, 188, 170), Lit = false },
+		{ X = -43, Z = 21, H = 8.5, W = 17, C = Color3.fromRGB(140, 166, 150), Lit = true },
+		{ X = -44, Z = 44, H = 10, W = 18, C = Color3.fromRGB(206, 178, 112), Lit = true },
+	}) do
+		createPart({
+			Name = "TownHouse_" .. tostring(idx),
+			Size = Vector3.new(13, info.H, info.W),
+			Position = Vector3.new(info.X, info.H * 0.5, info.Z),
+			Color = info.C,
+			Material = Enum.Material.Plaster,
+			Parent = depot,
+		}).CastShadow = false
+		createPart({
+			Name = "TownRoof_" .. tostring(idx),
+			Size = Vector3.new(15.4, 0.6, info.W + 1.4),
+			CFrame = CFrame.new(info.X + 0.6, info.H + 0.9, info.Z) * CFrame.Angles(0, 0, math.rad(-8)),
+			Color = Color3.fromRGB(124, 62, 48),
+			Material = Enum.Material.CorrodedMetal,
+			CanCollide = false,
+			Parent = depot,
+		}).CastShadow = false
+		createPart({
+			Name = "TownWindow_" .. tostring(idx),
+			Size = Vector3.new(0.3, 2.6, info.W * 0.5),
+			Position = Vector3.new(info.X + 6.6, info.H * 0.55, info.Z),
+			Color = if info.Lit then Color3.fromRGB(255, 206, 128) else Color3.fromRGB(48, 54, 66),
+			Material = if info.Lit then Enum.Material.Neon else Enum.Material.Glass,
+			CanCollide = false,
+			Parent = depot,
+		})
+	end
+	for idx, zLamp in ipairs({ -30, 34 }) do
+		createPart({
+			Name = "DepotLampPost_" .. tostring(idx),
+			Size = Vector3.new(0.7, 17, 0.7),
+			Position = Vector3.new(-16, 8.5, zLamp),
+			Color = Color3.fromRGB(108, 106, 100),
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			Parent = depot,
+		}).CastShadow = false
+		local lampHead = createPart({
+			Name = "DepotLampHead_" .. tostring(idx),
+			Size = Vector3.new(2.6, 0.4, 1.1),
+			Position = Vector3.new(-14.4, 17, zLamp),
+			Color = Color3.fromRGB(255, 194, 112),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Parent = depot,
+		})
+		local lampLight = Instance.new("PointLight")
+		lampLight.Color = Color3.fromRGB(255, 194, 112)
+		lampLight.Brightness = 1.8
+		lampLight.Range = 44
+		lampLight.Shadows = false
+		lampLight.Parent = lampHead
+	end
 
 	return depot
 end
@@ -1237,8 +1406,8 @@ function WorldBuilder.EnsureNightBus(): Model
 	weldToChassis(chassis, cabinLamp)
 	local cabinPointLight = Instance.new("PointLight")
 	cabinPointLight.Color = Color3.fromRGB(255, 205, 140)
-	cabinPointLight.Brightness = 0.9
-	cabinPointLight.Range = 20
+	cabinPointLight.Brightness = 1.7
+	cabinPointLight.Range = 26
 	cabinPointLight.Shadows = false
 	cabinPointLight.Parent = cabinLamp
 
@@ -1271,7 +1440,7 @@ function WorldBuilder.EnsureNightBus(): Model
 		passSeat.Name = "PassengerSeat_" .. tostring(idx)
 		passSeat.Size = Vector3.new(2.4, 1.0, 2.2)
 		passSeat.Position = origin + coord
-		passSeat.Color = Color3.fromRGB(70, 95, 120)
+		passSeat.Color = Color3.fromRGB(58, 92, 96)
 		passSeat.Parent = busModel
 		weldToChassis(chassis, passSeat)
 
@@ -1279,7 +1448,7 @@ function WorldBuilder.EnsureNightBus(): Model
 			Name = "PassengerBackrest_" .. tostring(idx),
 			Size = Vector3.new(2.35, 2.2, 0.38),
 			CFrame = CFrame.new(origin + coord + Vector3.new(0, 1.25, 0.98)) * CFrame.Angles(math.rad(-8), 0, 0),
-			Color = Color3.fromRGB(58, 78, 102),
+			Color = Color3.fromRGB(48, 78, 82),
 			Material = Enum.Material.Fabric,
 		})
 	end
@@ -1335,8 +1504,8 @@ function WorldBuilder.EnsureNightBus(): Model
 
 		local repairPrompt = Instance.new("ProximityPrompt")
 		repairPrompt.Name = "RepairWindowPrompt"
-		repairPrompt.ActionText = "Hàn Giáp Cửa Sổ"
-		repairPrompt.ObjectText = winInfo.Name .. " (100%)"
+		repairPrompt.ActionText = "Hàn lại"
+		repairPrompt.ObjectText = "Tấm chắn còn 100%"
 		repairPrompt.HoldDuration = 0.6
 		repairPrompt.MaxActivationDistance = 9
 		repairPrompt.RequiresLineOfSight = false
@@ -1358,8 +1527,8 @@ function WorldBuilder.EnsureNightBus(): Model
 
 	local refuelPrompt = Instance.new("ProximityPrompt")
 	refuelPrompt.Name = "SupplyBusPrompt"
-	refuelPrompt.ActionText = "Nạp Xăng / Ắc-Quy Đang Cầm"
-	refuelPrompt.ObjectText = "Khoang Kỹ Thuật Xe Khách"
+	refuelPrompt.ActionText = "Đổ xăng, thay ắc quy"
+	refuelPrompt.ObjectText = "Nắp bình xăng"
 	refuelPrompt.HoldDuration = 0.5
 	refuelPrompt.MaxActivationDistance = 10
 	refuelPrompt.RequiresLineOfSight = false
@@ -1491,16 +1660,16 @@ function WorldBuilder.UpdateRouteSignMode(busModel: Model, isNightmare: boolean,
 		return
 	end
 	if isNightmare and isEndless then
-		ledLabel.Text = "ÁC MỘNG VÔ TẬN"
+		ledLabel.Text = "Trăng máu, chạy mãi"
 		ledLabel.TextColor3 = Color3.fromRGB(255, 78, 78)
 	elseif isNightmare then
-		ledLabel.Text = "ÁC MỘNG 80 KM"
+		ledLabel.Text = "Trăng máu 80 km"
 		ledLabel.TextColor3 = Color3.fromRGB(255, 82, 82)
 	elseif isEndless then
-		ledLabel.Text = "TUYẾN VÔ TẬN 80+"
+		ledLabel.Text = "Chạy mãi"
 		ledLabel.TextColor3 = Color3.fromRGB(255, 165, 65)
 	else
-		ledLabel.Text = "TUYẾN ĐÊM 80 KM"
+		ledLabel.Text = "Sương Đêm 80 km"
 		ledLabel.TextColor3 = Color3.fromRGB(255, 195, 55)
 	end
 end

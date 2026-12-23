@@ -1,4 +1,37 @@
-# BÁO CÁO KIỂM ĐỊNH CHẤT LƯỢNG & NHẬT KÝ NÂNG CẤP v2.2 (GAME 01)
+# Nhật ký thay đổi
+
+## Bản 2.0, Khách đi đêm (23/12/2026)
+
+**Thêm mới**
+- 16 người khách với lời thoại riêng, trạm lên, trạm xuống, tiền vé và quà. Có kẻ giả dạng người.
+- Sổ hành khách lưu lại những ai đã đi cùng, thêm thành tích "Khách quen".
+- Nhà cửa có biển hiệu, cột điện, ruộng, cây dừa, cây thông, núi và tám trạm dừng dựng riêng.
+- Tấm vé cuối chuyến ghi số km, thời gian và tên những người đã đưa về tới nơi.
+- Hết xăng giữa đường: có xe tải ghé cho xăng một lần, không ai đổ thêm thì hết chuyến.
+
+**Làm lại**
+- Giao diện: dải lộ trình, bốn vạch đồng hồ, ba ô đồ, phụ đề lời khách, sổ xe sáu mục. Chữ trên điện thoại giữ cỡ thật, nút bấm từ 44 px trở lên.
+- Ánh sáng ban đêm sáng hơn, nhìn rõ đường và xe. Xe có kính hậu sáng đèn, tên nhà xe ở hông và đuôi.
+- Toàn bộ câu chữ trong game.
+- Ảnh bìa, icon dựng từ chính cảnh trong game.
+
+**Cân bằng**
+- Trước đây giữ phím W là qua đủ 80 km trong hơn 2 phút, không cần dừng. Giờ xe chậm hơn và xăng tốn thật, giữ W thì xe hỏng quanh km 32.
+- Đỗ dưới đèn trạm thì quái ra thưa hơn 2,4 lần. Đánh trúng quái thì nó khựng lại một nhịp.
+
+**Sửa lỗi**
+- Mũi tên chỉ trạm đầu tiên trước đây hiện sau khi xe đã chạy qua trạm.
+- Món Robux chưa có ID thì ẩn đi thay vì bấm vào không có gì.
+
+**Đã kiểm tra**
+- Chạy 6 chuyến bằng tài xế tự động trong môi trường mô phỏng Roblox Studio: 5 chuyến về tới nơi, mỗi chuyến 7 phút 39 tới 8 phút 56, một chuyến gãy khung ở km 78. Không có lỗi hay cảnh báo.
+- Soi giao diện ở 1280x720, 1600x900 và điện thoại 844x390.
+- `selene`: 0 lỗi. `verify_project.py`: đạt, 22 module, 21 RemoteEvent.
+- Chưa có người thật chơi thử trong Roblox Studio ở bản này, cũng chưa thử nhiều máy vào cùng phòng.
+
+---
+
+# Các bản trước
 
 ## 1. Các Lỗi Nghiêm Trọng Đã Phát Hiện & Triệt Tiêu Hoàn Toàn
 

@@ -39,18 +39,18 @@ local function updateGateBillboard(gate: GateState)
 	local maxPlayers = GameConfig.LOBBY_QUEUE.MaxPlayersPerGate
 	local count = #gate.Queue
 	if gate.Launching then
-		gate.StatusLabel.Text = string.format("CỔNG #%d (%d/%d)\nĐANG KHỞI HÀNH...", gate.DisplayIndex, count, maxPlayers)
+		gate.StatusLabel.Text = string.format("Cổng %d, %d/%d người\nXe đang chạy", gate.DisplayIndex, count, maxPlayers)
 		gate.StatusLabel.TextColor3 = Color3.fromRGB(95, 245, 145)
 		gate.Pad.Color = Color3.fromRGB(65, 225, 120)
 	elseif count == 0 then
-		gate.StatusLabel.Text = string.format("CỔNG CHỜ #%d (0/%d)\nBước vào ô để ghép chuyến", gate.DisplayIndex, maxPlayers)
+		gate.StatusLabel.Text = string.format("Cổng %d, 0/%d người\nBước vào để đi cùng", gate.DisplayIndex, maxPlayers)
 		gate.StatusLabel.TextColor3 = Color3.fromRGB(255, 225, 120)
 		gate.Pad.Color = Color3.fromRGB(220, 170, 55)
 	else
 		local secs = math.max(0, math.ceil(gate.Countdown))
-		local fullTag = if count >= maxPlayers then "ĐỦ ĐỘI! " else ""
+		local fullTag = if count >= maxPlayers then "Đủ người. " else ""
 		gate.StatusLabel.Text = string.format(
-			"CỔNG CHỜ #%d (%d/%d)\n%sXuất phát sau: %ds",
+			"Cổng %d, %d/%d người\n%sXe chạy sau %d giây",
 			gate.DisplayIndex,
 			count,
 			maxPlayers,
@@ -180,7 +180,7 @@ local function boardSquadOntoBusInStudio(gate: GateState, squad: { Player })
 	end
 
 	RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-		string.format("Đội %s (%s) đã lên Xe Khách! Chuyến đi 80 KM bắt đầu!", gate.Name, table.concat(names, ", ")),
+		string.format("Đội %s (%s) đã lên xe.", gate.Name, table.concat(names, ", ")),
 		Color3.fromRGB(95, 245, 145)
 	)
 end
@@ -223,7 +223,7 @@ local function launchGateParty(gate: GateState)
 					if plr.Parent == Players then
 						RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 							plr,
-							"Không thể khởi tạo chuyến xe riêng lúc này, vui lòng xếp hàng lại!",
+							"Chưa mở được chuyến riêng, bạn xếp hàng lại giúp nhé.",
 							Color3.fromRGB(255, 95, 85)
 						)
 					end
@@ -246,7 +246,7 @@ local function launchGateParty(gate: GateState)
 					if plr.Parent == Players then
 						RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 							plr,
-							"Dịch chuyển sang bản đồ hành trình thất bại, vui lòng thử lại!",
+							"Chưa sang được bản đồ chuyến xe, thử lại nhé.",
 							Color3.fromRGB(255, 95, 85)
 						)
 					end
@@ -298,7 +298,7 @@ local function buildGatePad(depotFolder: Instance, gateName: string, displayInde
 	lbl.Size = UDim2.fromScale(1, 1)
 	lbl.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
 	lbl.BackgroundTransparency = 0.16
-	lbl.Font = Enum.Font.GothamBold
+	lbl.Font = Enum.Font.SourceSansSemibold
 	lbl.TextScaled = true
 	lbl.TextColor3 = Color3.fromRGB(255, 225, 120)
 	lbl.Text = ""

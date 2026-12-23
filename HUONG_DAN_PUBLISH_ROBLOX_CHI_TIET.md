@@ -27,16 +27,17 @@ Trước khi đăng lên mạng, hãy tự trải nghiệm 1 chuyến để ch�
 1. Mở trực tiếp tệp **`Night_Bus_Express_MVP.rbxlx`** bằng **Roblox Studio**.
 2. Bật cửa sổ **Output** để theo dõi log lỗi (nếu có): trên thanh menu chọn **`View` → `Output`**.
 3. Nhấn **`Play` (phím `F5`)** và kiểm tra nhanh theo checklist sau:
-   - [ ] **Cửa sổ Output:** Không có dòng lỗi màu đỏ; thấy dòng `[NightBusExpress - Server v1.1 - Tuyen Deo Bao Tuyet] Khoi tao thanh cong!`.
+   - [ ] **Cửa sổ Output:** Không có dòng lỗi màu đỏ; thấy dòng `[NightBusExpress v2.0] Server san sang.`.
    - [ ] **Âm thanh (7 Audio IDs):** Ngồi vào Ghế Lái, chạy xe, bấm đèn `[F]`, bấm còi `[H]`, hàn cửa, vung Xà Beng để kiểm tra tất cả âm thanh đều kêu rõ (nếu có âm thanh nào báo lỗi quyền riêng tư trên Output, ghi lại tên để đổi ID ngay).
-   - [ ] **Cảm giác lái & 3 Mức Đồ Họa:** Mở `CLASS & SHOP`, bấm đổi thử 3 mức **`THẤP` → `TRUNG BÌNH` → `CAO`**; kiểm tra bánh xe xoay, vô-lăng xoay, cần gạt mưa, thân xe nghiêng khi đánh lái và đồng hồ táp-lô 3D sống.
+   - [ ] **Cảm giác lái & 3 Mức Đồ Họa:** Bấm `[K]` mở sổ xe, vào mục Chỉ dẫn, kéo xuống phần Cài đặt rồi đổi thử 3 mức **`Nhẹ máy` → `Vừa` → `Đẹp nhất`**; kiểm tra bánh xe xoay, vô-lăng xoay, cần gạt mưa, thân xe nghiêng khi đánh lái và đồng hồ táp-lô 3D sống.
+   - [ ] **Khách đi xe:** Hỏi chuyện khách ở bến, mời lên xe, chạy tới trạm họ xuống. Mở sổ xe, mục Hành khách, thấy tên họ đã được ghi lại.
    - [ ] **3 Trang bị cầm tay:** Thử `Crowbar` (Xà Beng), `UVFlashlight` (Đèn Pin UV chiếu thẳng về phía trước) và `RoadFlare` (ném Pháo Sáng đỏ).
-   - [ ] **Giftcode & Meta:** Nhập thử `NIGHTBUS80` (+75 Vé), `FOGDRIVER` (+50 Vé), `SNOWPASS11` (+60 Vé); thử nâng cấp Garage hoặc chọn Skin/Class.
-   - [ ] **Giao diện Mobile:** Chọn tab **`Test` → `Device`** → chọn thử `iPhone 14` hoặc `Samsung Galaxy` để kiểm tra toàn bộ nút HUD, `SquadStatusPanel`, Sổ Tay `[?]` và `QuickPing [G]` gọn gàng, không che Joystick.
+   - [ ] **Giftcode & Meta:** Nhập thử `NIGHTBUS80` (+75 Vé), `FOGDRIVER` (+50 Vé), `SNOWPASS11` (+60 Vé); mã nhập ở sổ xe, mục Việc và quà. Thử nâng cấp xe, đổi màu sơn, đổi nghề.
+   - [ ] **Giao diện Mobile:** Chọn tab **`Test` → `Device`** → chọn thử `iPhone 14` hoặc `Samsung Galaxy` để kiểm tra toàn bộ nút HUD, bảng đồng đội, sổ xe và hàng nút gọi đội gọn gàng, không che Joystick.
 4. **Kiểm tra bộ ảnh Icon & Thumbnail đã dựng sẵn trong `assets/` (có thể chụp thêm screenshot in-game nếu muốn):**
-   - **Game Icon (`1024×1024 px`):** [`assets/game_icon_1x1.png`](assets/game_icon_1x1.png) — mũi Xe Khách Đêm bọc thép rọi đèn pha + Quái Sương Mù phía sau, chữ `NIGHT BUS / 80 KM` siêu rõ trên điện thoại.
-   - **Thumbnail #1 (`1920×1080 px`):** [`assets/thumbnail_main_16x9.png`](assets/thumbnail_main_16x9.png) — ảnh bìa chính có logo `NIGHT BUS EXPRESS — 80 KM SURVIVAL`, tổ đội dùng Đèn Pin UV & Pháo Sáng.
-   - **Thumbnail #2 (`1920×1080 px`):** [`assets/thumbnail_snowpass_16x9.png`](assets/thumbnail_snowpass_16x9.png) — cảnh hành động Đèo Bão Tuyết & Cầu Bão Sét chạm trán Băng Quái và Thực Thể Trạm Thu Phí.
+   - **Game Icon (`1024×1024 px`):** [`assets/game_icon_1x1.png`](assets/game_icon_1x1.png) — đầu xe đò bật đèn và tên game.
+   - **Thumbnail #1 (`1920×1080 px`):** [`assets/thumbnail_main_16x9.png`](assets/thumbnail_main_16x9.png) — hai người khách vẫy xe ở bến.
+   - **Thumbnail #2 (`1920×1080 px`):** [`assets/thumbnail_snowpass_16x9.png`](assets/thumbnail_snowpass_16x9.png) — xe chạy trên đèo tuyết, băng quái đuổi bên cạnh.
    - *(Tùy chọn)* Bạn có thể chụp thêm 1–2 ảnh thực tế trong Studio (`1920×1080 px`) để làm Thumbnail #3, #4 cho người chơi xem giao diện trong game.
 
 ---
@@ -47,7 +48,7 @@ Bạn cần Publish 1 bản nháp ở chế độ **Private** trước thì tran
 
 1. Trong Roblox Studio (đang mở `Night_Bus_Express_MVP.rbxlx`), nhấn **`File` → `Publish to Roblox...`**.
 2. Điền thông tin cơ bản:
-   - **Name:** `Night Bus Express 🚌 Chuyến Xe Đêm 80 KM` *(hoặc tên thương hiệu bạn chọn)*.
+   - **Name:** `Chuyến Xe Đêm` *(hoặc tên thương hiệu bạn chọn)*.
    - **Description:** *(Có thể tạm để ngắn, sẽ hoàn thiện đẹp ở Bước 5)*.
    - **Creator:** Chọn `Me` (tài khoản cá nhân) hoặc `Group` (nếu làm theo nhóm).
    - **Devices:** Tích chọn `Computer`, `Phone`, `Tablet` *(có thể tích thêm Console nếu muốn)*.
@@ -71,18 +72,18 @@ Vào menu bên trái: **`Monetization` → `Passes` → `Create a Pass`**. Lần
 
 | Khóa trong code | Tên gợi ý hiển thị trên Roblox | Giá Robux đề xuất | Cách lấy ID sau khi tạo |
 | :--- | :--- | :---: | :--- |
-| `VIP_MechanicClass` | `VIP Thợ Máy Bậc Thầy` | `149` | Mở Pass vừa tạo → bật **`Sales` → `Item for Sale`** → điền giá → Save → bấm dấu `...` chọn **`Copy Asset ID`** (hoặc lấy dãy số trên thanh địa chỉ URL). |
-| `UVHeadlightPass` | `Đèn Pha UV & Cốp Rộng (5 Ô)` | `99` | Tương tự như trên. |
-| `DoubleTicketsPass` | `Nhân Đôi Vé Vàng (x2)` | `199` | Tương tự như trên. |
+| `VIP_MechanicClass` | `Mở nghề thợ máy` | `149` | Mở Pass vừa tạo → bật **`Sales` → `Item for Sale`** → điền giá → Save → bấm dấu `...` chọn **`Copy Asset ID`** (hoặc lấy dãy số trên thanh địa chỉ URL). |
+| `UVHeadlightPass` | `Đèn pha tốt, túi rộng` | `99` | Tương tự như trên. |
+| `DoubleTicketsPass` | `Vé gấp đôi` | `199` | Tương tự như trên. |
 
 ### 3B. Tạo 3 Developer Products (Mua tiêu hao nhiều lần)
 Vào menu bên trái: **`Monetization` → `Developer Products` → `Create a Developer Product`**. Lần lượt tạo 3 gói:
 
 | Khóa trong code | Tên gợi ý hiển thị trên Roblox | Giá Robux đề xuất | Cách lấy ID sau khi tạo |
 | :--- | :--- | :---: | :--- |
-| `ReviveSelfOrTeam` | `Hồi Sinh Cả Đội Ngay Trên Xe` | `39` | Bấm vào dấu `...` trên dòng Product vừa tạo → **`Copy Asset ID`** (hoặc bấm vào xem số **Product ID**). |
-| `EmergencySupplyDrop` | `Tiếp Tế Đầy 100% Xăng & Ắc-Quy` | `29` | Tương tự như trên. |
-| `TicketPack250` | `Gói +250 Vé Vàng` | `99` | Tương tự như trên. |
+| `ReviveSelfOrTeam` | `Đỡ cả đội dậy` | `39` | Bấm vào dấu `...` trên dòng Product vừa tạo → **`Copy Asset ID`** (hoặc bấm vào xem số **Product ID**). |
+| `EmergencySupplyDrop` | `Xe tiếp tế` | `29` | Tương tự như trên. |
+| `TicketPack250` | `Xấp 250 vé` | `99` | Tương tự như trên. |
 
 > **Lưu ý:** Toàn bộ logic trao quà an toàn (`ProcessReceipt` idempotent chống trừ tiền 2 lần & lưu DataStore tức thì) đã được code hoàn chỉnh trong `src/server/MonetizationService.luau`.
 
@@ -91,13 +92,13 @@ Roblox cho phép tạo miễn phí **5 Badge mỗi ngày** (không tốn Robux).
 
 | Khóa trong `GameConfig.BADGES` | Tên huy hiệu | Điều kiện tự trao trong game |
 | :--- | :--- | :--- |
-| `First10KM` | `Trạm Xăng Đầu Tiên (10 KM)` | Vượt mốc `10 KM` lần đầu |
-| `SnowPass30KM` | `Vượt Đèo Bão Tuyết (30 KM)` | Chạm mốc `30 KM` |
-| `Victory80KM` | `Chinh Phục Tuyến Đêm (80 KM)` | Hoàn thành hành trình `80 KM` |
-| `Endless100KM` | `Huyền Thoại Vô Tận (100 KM)` | Chạm mốc `100 KM` ở chế độ Vô Tận |
-| `NightmareVictory80KM` | `Chinh Phục Ác Mộng (80 KM)` | Vượt `80 KM` ở Chế Độ Ác Mộng |
+| `First10KM` | `Qua trạm xăng đầu tiên` | Vượt mốc `10 KM` lần đầu |
+| `SnowPass30KM` | `Tới đèo tuyết` | Chạm mốc `30 KM` |
+| `Victory80KM` | `Về tới sáng` | Hoàn thành hành trình `80 KM` |
+| `Endless100KM` | `Km 100` | Chạm mốc `100 KM` ở chế độ Vô Tận |
+| `NightmareVictory80KM` | `Qua đêm trăng máu` | Vượt `80 KM` ở Chế Độ Ác Mộng |
 
-> *Nếu chưa muốn tạo Badge ngay, bạn cứ để nguyên `Id = 0`: game đã có sẵn hệ thống **6 Thành Tựu Nội Bộ** tự thưởng Vé Vàng hoạt động độc lập 100%!*
+> *Nếu chưa muốn tạo Badge ngay, bạn cứ để nguyên `Id = 0`: game đã có sẵn hệ thống **7 thành tích trong sổ xe** tự thưởng Vé Vàng hoạt động độc lập 100%!*
 
 ---
 
@@ -145,7 +146,7 @@ NightmareVictory80KM = 0
    ```
    Đảm bảo kết quả cuối cùng báo:
    - `selene src/` → `0 errors, 0 warnings, 0 parse errors`
-   - `python tools/verify_project.py` → `[VERIFY PASSED] 18 Luau strict modules, 20 RemoteEvents, 2 Roblox XML packages OK!`
+   - `python tools/verify_project.py` → `[VERIFY PASSED] 22 Luau strict modules, 21 RemoteEvents, 2 Roblox XML packages OK!`
 5. **Cập nhật bản build `LIVE` lên Roblox:**
    - Mở lại tệp **`Night_Bus_Express_MVP.rbxlx`** mới đóng gói bằng **Roblox Studio**.
    - Chọn **`File` → `Publish to Roblox`** (hoặc `Publish to Roblox As...` → chọn đè vào đúng Experience `Night Bus Express` đã tạo ở Bước 2).
@@ -170,21 +171,16 @@ Quay lại **[create.roblox.com](https://create.roblox.com)** → mở Experienc
 3. **Viết Mô tả (`Description`) chuẩn SEO & tặng sẵn Giftcode cho người mới:**
    > *Mẫu mô tả copy-paste dùng ngay:*
    > ```text
-   > 🚌 CHUYẾN XE ĐÊM XUYÊN SƯƠNG (NIGHT BUS EXPRESS) — SINH TỒN CO-OP 1–4 NGƯỜI!
+   > Bạn cầm lái chuyến xe đò cuối cùng trong đêm. Tám mươi cây số, về tới nơi thì trời sáng.
    >
-   > Lên chiếc Xe Khách Đêm vượt 80 KM quốc lộ sương mù đầy rẫy quái dị để chạm tới Bình Minh!
-   > 🔦 Bóng Đen sợ Đèn Pha [F], Đèn Pin UV & Pháo Sáng!
-   > 👁️ Dị Vật Mù Sáng — TẮT Đèn Pha [F] ngay để cắt đuôi!
-   > ❄️ Đèo Bão Tuyết (30 KM+): Bấm Còi Xe [H] phá giáp Băng Quái!
-   > 🚇 Hầm Tối Đen (45–53 KM) & ⚡ Cầu Treo Bão Sét (60–68 KM) & 👑 Boss 2 Giai Đoạn (80 KM)!
+   > Dọc đường có người vẫy xe. Hỏi chuyện họ trước khi cho lên, vì có thứ chỉ giả dạng người.
+   > Xăng không đủ đi một mạch, nhớ ghé trạm.
+   > Bật đèn pha thì bóng đen sợ, nhưng con to mù lại lần theo ánh đèn.
+   > Gặp băng quái thì bấm còi.
    >
-   > 🎁 GIFTCODE TÂN THỦ (Nhập trong bảng CLASS & SHOP):
-   > • NIGHTBUS80 (+75 Vé Vàng)
-   > • FOGDRIVER (+50 Vé Vàng)
-   > • SNOWPASS11 (+60 Vé Vàng)
+   > Chơi một mình hoặc cùng ba người bạn, trên máy tính hay điện thoại đều được.
    >
-   > 🎮 Hỗ trợ đầy đủ PC & Mobile (có 3 Mức Đồ Họa Thấp / Trung Bình / Cao).
-   > ⭐ Đừng quên bấm Like & Favorite để mở thêm tuyến đường mới!
+   > Mã quà, nhập trong sổ xe: NIGHTBUS80, FOGDRIVER, SNOWPASS11
    > ```
 
 ---
@@ -199,7 +195,7 @@ Quay lại **[create.roblox.com](https://create.roblox.com)** → mở Experienc
    - Kiểm tra nhanh 5 gạch đầu dòng quan trọng nhất trên server thật:
      - [ ] Nhập mã `NIGHTBUS80` → nhận `+75 Vé Vàng`, **thoát game rồi vào lại** → số Vé Vàng vẫn giữ nguyên (xác nhận `DataStore LIVE_v1` chạy thành công!).
      - [ ] Chạy qua mốc `10 KM` → kiểm tra Bảng Xếp Hạng 3D tại `StartDepot` cập nhật sau 60 giây.
-     - [ ] Thử bấm vào 1 nút `[PASS]` hoặc `[ROBUX]` trong Shop → hộp thoại thanh toán chính thức của Roblox hiện đúng tên gói & đúng giá Robux *(bấm Cancel nếu không cần tự mua)*.
+     - [ ] Mở sổ xe, mục Việc và quà, bấm thử một món Robux → hộp thoại thanh toán chính thức của Roblox hiện đúng tên gói & đúng giá Robux *(bấm Cancel nếu không cần tự mua)*.
      - [ ] *(Nếu có bạn bè hoặc tài khoản phụ)* Vào cùng 1 phòng để test: Thưởng Bạn Bè `+10% Vé`, Bảng Sinh Lực Tổ Đội, Kho Đồ Chung, Cứu đồng đội & AFK Driver Kick.
      - [ ] Mở **`F9`** (Developer Console) trên server thật xem mục **`Server`** và **`Client`** sạch không có lỗi đỏ.
 

@@ -63,7 +63,7 @@ local function resolveUsername(userId: number): string
 		cacheDisplayName(userId, uname)
 		return uname
 	end
-	return "Tài Xế #" .. tostring(userId)
+	return "Tài xế " .. tostring(userId)
 end
 
 local function buildBoardInDepot()
@@ -81,8 +81,8 @@ local function buildBoardInDepot()
 	board.Anchored = true
 	board.CanCollide = true
 	board.CastShadow = false
-	board.Material = Enum.Material.Metal
-	board.Color = Color3.fromRGB(28, 32, 42)
+	board.Material = Enum.Material.Wood
+	board.Color = Color3.fromRGB(92, 62, 40)
 	board.Size = Vector3.new(0.8, 10.2, 13.5)
 	board.Position = Vector3.new(33.5, 6.2, 4)
 	board.Parent = depot
@@ -98,18 +98,18 @@ local function buildBoardInDepot()
 
 	local bg = Instance.new("Frame")
 	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
+	bg.BackgroundColor3 = Color3.fromRGB(28, 66, 50)
 	bg.BorderSizePixel = 0
 	bg.Parent = gui
 
 	local title = Instance.new("TextLabel")
 	title.Position = UDim2.fromOffset(12, 8)
 	title.Size = UDim2.new(1, -24, 0, 44)
-	title.BackgroundColor3 = Color3.fromRGB(32, 44, 68)
-	title.Font = Enum.Font.GothamBlack
+	title.BackgroundColor3 = Color3.fromRGB(28, 66, 50)
+	title.Font = Enum.Font.Oswald
 	title.TextScaled = true
-	title.TextColor3 = Color3.fromRGB(255, 220, 95)
-	title.Text = "BẢNG VÀNG TÀI XẾ XA NHẤT (TOP KM)"
+	title.TextColor3 = Color3.fromRGB(246, 208, 96)
+	title.Text = "Chạy xa nhất"
 	title.Parent = bg
 
 	table.clear(rowLabels)
@@ -117,16 +117,15 @@ local function buildBoardInDepot()
 		local row = Instance.new("TextLabel")
 		row.Position = UDim2.fromOffset(14, 58 + (rank - 1) * 41)
 		row.Size = UDim2.new(1, -28, 0, 35)
-		row.BackgroundColor3 = if rank % 2 == 0 then Color3.fromRGB(24, 29, 42) else Color3.fromRGB(20, 24, 36)
+		row.BackgroundColor3 = if rank % 2 == 0 then Color3.fromRGB(33, 74, 57) else Color3.fromRGB(28, 66, 50)
 		row.BorderSizePixel = 0
-		row.Font = Enum.Font.GothamBold
-		row.TextSize = 20
+		row.Font = Enum.Font.SourceSansSemibold
+		row.TextSize = 24
 		row.TextXAlignment = Enum.TextXAlignment.Left
 		row.TextColor3 = if rank == 1
-			then Color3.fromRGB(255, 215, 75)
-			elseif rank <= 3 then Color3.fromRGB(130, 230, 255)
-			else Color3.fromRGB(220, 228, 240)
-		row.Text = string.format("  #%d  -  Chưa có dữ liệu", rank)
+			then Color3.fromRGB(246, 208, 96)
+			else Color3.fromRGB(238, 236, 224)
+		row.Text = string.format("  %d. Chưa có ai", rank)
 		row.Parent = bg
 		table.insert(rowLabels, row)
 	end
@@ -142,8 +141,8 @@ local function buildBoardInDepot()
 	speedBoard.Anchored = true
 	speedBoard.CanCollide = true
 	speedBoard.CastShadow = false
-	speedBoard.Material = Enum.Material.Metal
-	speedBoard.Color = Color3.fromRGB(28, 32, 42)
+	speedBoard.Material = Enum.Material.Wood
+	speedBoard.Color = Color3.fromRGB(92, 62, 40)
 	speedBoard.Size = Vector3.new(0.8, 10.2, 12.0)
 	speedBoard.Position = Vector3.new(33.5, 6.2, -9.8)
 	speedBoard.Parent = depot
@@ -159,18 +158,18 @@ local function buildBoardInDepot()
 
 	local speedBg = Instance.new("Frame")
 	speedBg.Size = UDim2.fromScale(1, 1)
-	speedBg.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
+	speedBg.BackgroundColor3 = Color3.fromRGB(28, 66, 50)
 	speedBg.BorderSizePixel = 0
 	speedBg.Parent = speedGui
 
 	local speedTitle = Instance.new("TextLabel")
 	speedTitle.Position = UDim2.fromOffset(12, 8)
 	speedTitle.Size = UDim2.new(1, -24, 0, 44)
-	speedTitle.BackgroundColor3 = Color3.fromRGB(28, 62, 54)
-	speedTitle.Font = Enum.Font.GothamBlack
+	speedTitle.BackgroundColor3 = Color3.fromRGB(28, 66, 50)
+	speedTitle.Font = Enum.Font.Oswald
 	speedTitle.TextScaled = true
-	speedTitle.TextColor3 = Color3.fromRGB(115, 250, 170)
-	speedTitle.Text = "BẢNG VÀNG SPEEDRUN 80 KM (NHANH NHẤT)"
+	speedTitle.TextColor3 = Color3.fromRGB(246, 208, 96)
+	speedTitle.Text = "Về bến nhanh nhất"
 	speedTitle.Parent = speedBg
 
 	table.clear(speedrunRowLabels)
@@ -178,16 +177,15 @@ local function buildBoardInDepot()
 		local row = Instance.new("TextLabel")
 		row.Position = UDim2.fromOffset(14, 58 + (rank - 1) * 41)
 		row.Size = UDim2.new(1, -28, 0, 35)
-		row.BackgroundColor3 = if rank % 2 == 0 then Color3.fromRGB(22, 32, 40) else Color3.fromRGB(18, 26, 34)
+		row.BackgroundColor3 = if rank % 2 == 0 then Color3.fromRGB(33, 74, 57) else Color3.fromRGB(28, 66, 50)
 		row.BorderSizePixel = 0
-		row.Font = Enum.Font.GothamBold
-		row.TextSize = 20
+		row.Font = Enum.Font.SourceSansSemibold
+		row.TextSize = 24
 		row.TextXAlignment = Enum.TextXAlignment.Left
 		row.TextColor3 = if rank == 1
-			then Color3.fromRGB(115, 250, 165)
-			elseif rank <= 3 then Color3.fromRGB(130, 235, 255)
-			else Color3.fromRGB(220, 228, 240)
-		row.Text = string.format("  #%d  -  Chưa có dữ liệu", rank)
+			then Color3.fromRGB(246, 208, 96)
+			else Color3.fromRGB(238, 236, 224)
+		row.Text = string.format("  %d. Chưa có ai", rank)
 		row.Parent = speedBg
 		table.insert(speedrunRowLabels, row)
 	end
@@ -199,9 +197,9 @@ local function renderRows(entries: { { Name: string, Km: number } })
 		if lbl then
 			local item = entries[rank]
 			if item then
-				lbl.Text = string.format("  #%d  %s  |  %.1f KM", rank, item.Name, item.Km)
+				lbl.Text = string.format("  %d. %s, %.1f km", rank, item.Name, item.Km)
 			else
-				lbl.Text = string.format("  #%d  -", rank)
+				lbl.Text = string.format("  %d. Chưa có ai", rank)
 			end
 		end
 	end
@@ -213,9 +211,9 @@ local function renderSpeedrunRows(entries: { { Name: string, Sec: number } })
 		if lbl then
 			local item = entries[rank]
 			if item then
-				lbl.Text = string.format("  #%d  %s  |  %s", rank, item.Name, formatClockTime(item.Sec))
+				lbl.Text = string.format("  %d. %s, %s", rank, item.Name, formatClockTime(item.Sec))
 			else
-				lbl.Text = string.format("  #%d  -", rank)
+				lbl.Text = string.format("  %d. Chưa có ai", rank)
 			end
 		end
 	end

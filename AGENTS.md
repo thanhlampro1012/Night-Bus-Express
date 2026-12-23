@@ -5,8 +5,8 @@ Tệp này cung cấp ngữ cảnh chuẩn xác cho các AI Agent bên trong **A
 ## 1. Kiến Trúc Rojo & Luau Strict Mode
 - Tất cả tệp mã nguồn sử dụng phần mở rộng `.luau` và bật `--!strict` ở dòng đầu tiên (cấu hình trong `.luaurc`).
 - Cây ánh xạ `default.project.json`:
-  - `src/shared/` -> `ReplicatedStorage.Shared` (`GameConfig`, `MonetizationConfig`, `RemotesInit`)
-  - `src/server/` -> `ServerScriptService.Server` (`Main.server`, `WorldBuilder`, `BusController`, `ChunkAndLootManager`, `MonsterDirector`, `DownedReviveManager`, `DataManager`, `MonetizationService`)
+  - `src/shared/` -> `ReplicatedStorage.Shared` (`GameConfig`, `PassengerConfig`, `Theme`, `MonetizationConfig`, `RemotesInit`)
+  - `src/server/` -> `ServerScriptService.Server` (`Main.server`, `WorldBuilder`, `BusController`, `ChunkAndLootManager`, `MonsterDirector`, `DownedReviveManager`, `DataManager`, `MonetizationService`, `PassengerManager`, `RoadsideBuilder` và các module phụ)
   - `src/client/` -> `StarterPlayer.StarterPlayerScripts.Client` (`HUDController.client`, `AtmosphereAndAudio.client`)
 
 ## 2. Hợp Đồng Tên Bộ Phận 3D Bắt Buộc Giữ Nguyên (`3D Anchor Contract`)
@@ -28,3 +28,9 @@ Khi thay thế mô hình Greybox của `Workspace.NightBus` hoặc `Workspace.St
 - Đồng bộ trực tiếp sang Roblox Studio: `rojo serve default.project.json`
 - Đóng gói ra file Place độc lập: `rojo build default.project.json -o Night_Bus_Express_MVP.rbxlx`
 - Kiểm tra lỗi code tĩnh: `selene src/`
+
+## 5. Giọng văn và giao diện (từ bản 2.0)
+- Chữ trong game viết như người nói: câu ngắn, không viết hoa cả dòng, không ngoặc vuông, không emoji, không dấu "|" ngăn cách.
+- Màu và font lấy từ `src/shared/Theme.luau`. Không dùng font Gotham, không thêm bảng màu mới vào từng tệp.
+- HUD trong chuyến chỉ giữ thứ cần nhìn khi lái. Mọi thứ khác đặt vào sổ xe.
+- Lời khách nằm trong `PassengerConfig.luau`. Kẻ giả dạng phải có manh mối trong câu `Hail`, và giao diện không được tô màu làm lộ.

@@ -86,7 +86,7 @@ function MonetizationService.GrantPassBenefit(player: Player, passKey: string, s
 		local label = if passInfo then passInfo.DisplayName else passKey
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
-			"Đã kích hoạt quyền lợi vĩnh viễn: " .. label,
+			"Đã mở vĩnh viễn: " .. label,
 			Color3.fromRGB(95, 235, 130)
 		)
 	end
@@ -108,7 +108,7 @@ function MonetizationService.ExecuteProductReward(player: Player, rewardAction: 
 	end
 	RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 		player,
-		"Thanh toán thành công: " .. friendlyLabel,
+		"Đã nhận: " .. friendlyLabel,
 		Color3.fromRGB(255, 215, 75)
 	)
 end
@@ -169,7 +169,7 @@ function MonetizationService.Init()
 		if not isWithinBusDistance(player, 45) then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Hãy lại gần Xe Khách để đổi Class!",
+				"Lại gần xe rồi hãy đổi nghề.",
 				Color3.fromRGB(255, 185, 75)
 			)
 			return
@@ -188,7 +188,7 @@ function MonetizationService.Init()
 			else
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					"Chưa đủ Vé Vàng! Cần " .. tostring(classInfo.CostTickets) .. " Vé.",
+					"Chưa đủ vé, cần " .. tostring(classInfo.CostTickets) .. " vé.",
 					Color3.fromRGB(255, 95, 85)
 				)
 				return
@@ -205,7 +205,7 @@ function MonetizationService.Init()
 			MonetizationService.ApplyStarterClassToPlayer(player, true)
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Đã trang bị Class: " .. classInfo.DisplayName,
+				"Tối nay bạn là: " .. classInfo.DisplayName,
 				Color3.fromRGB(110, 220, 255)
 			)
 		else
@@ -213,7 +213,7 @@ function MonetizationService.Init()
 			MonetizationService.ApplyStarterClassToPlayer(player, false)
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Đã đổi nội tại sang " .. classInfo.DisplayName .. " (Vật phẩm khởi đầu mới sẽ cấp ở chuyến kế tiếp).",
+				"Đổi nghề sang " .. classInfo.DisplayName .. ". Đồ đi kèm sẽ có ở chuyến sau.",
 				Color3.fromRGB(110, 220, 255)
 			)
 		end
@@ -252,7 +252,7 @@ function MonetizationService.Init()
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
 						string.format(
-							"Skin danh dự %s không bán bằng Vé! Hãy hoàn thành Thành Tựu: %s để mở khóa!",
+							"Xe %s không bán. Muốn có thì phải: %s.",
 							skinSpec.DisplayName,
 							reqTitle
 						),
@@ -267,7 +267,7 @@ function MonetizationService.Init()
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
 					string.format(
-						"Chưa đủ Vé Vàng! Cần %d Vé để mở khóa %s.",
+						"Chưa đủ vé, cần %d vé để lấy %s.",
 						skinSpec.CostTickets,
 						skinSpec.DisplayName
 					),
@@ -283,8 +283,8 @@ function MonetizationService.Init()
 		BusController.ApplyDriverSkinIfInSafeZone(player)
 
 		local actionMsg = if justUnlocked
-			then string.format("Đã mở khóa & chọn sơn xe: %s! (Ngồi ghế lái tại Bến để sơn xe)", skinSpec.DisplayName)
-			else string.format("Đã chọn sơn xe: %s! (Áp dụng khi cầm lái tại Bến <= 1.5 KM)", skinSpec.DisplayName)
+			then string.format("Đã mua %s. Ngồi vào ghế lái ở bến là xe đổi màu.", skinSpec.DisplayName)
+			else string.format("Đã chọn %s. Ngồi vào ghế lái ở bến là xe đổi màu.", skinSpec.DisplayName)
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(player, actionMsg, Color3.fromRGB(255, 220, 105))
 	end)
 
@@ -313,7 +313,7 @@ function MonetizationService.Init()
 		if currentLevel >= spec.MaxLevel then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				spec.DisplayName .. " đã đạt cấp tối đa (" .. tostring(spec.MaxLevel) .. "/" .. tostring(spec.MaxLevel) .. ")!",
+				spec.DisplayName .. " đã nâng hết mức (" .. tostring(spec.MaxLevel) .. "/" .. tostring(spec.MaxLevel) .. ")!",
 				Color3.fromRGB(115, 235, 255)
 			)
 			return
@@ -324,7 +324,7 @@ function MonetizationService.Init()
 		if not DataManager.SpendTickets(player, cost, "Shop", "Garage_" .. upgradeId .. "_Lv" .. tostring(nextLevel)) then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				string.format("Chưa đủ Vé Vàng! Cần %d Vé để nâng %s lên Cấp %d.", cost, spec.DisplayName, nextLevel),
+				string.format("Chưa đủ vé, cần %d vé để nâng %s lên mức %d.", cost, spec.DisplayName, nextLevel),
 				Color3.fromRGB(255, 95, 85)
 			)
 			return
@@ -338,7 +338,7 @@ function MonetizationService.Init()
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
 			string.format(
-				"GARAGE: Đã nâng %s lên Cấp %d/%d (+%d%s)!",
+				"%s lên mức %d/%d, thêm %d%s.",
 				spec.DisplayName,
 				nextLevel,
 				spec.MaxLevel,
@@ -374,7 +374,7 @@ function MonetizationService.Init()
 		if #normalized == 0 or #normalized > 32 then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Vui lòng nhập mã Giftcode hợp lệ!",
+				"Bạn chưa nhập mã.",
 				Color3.fromRGB(255, 165, 80)
 			)
 			return
@@ -384,7 +384,7 @@ function MonetizationService.Init()
 		if not codeSpec then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Mã Giftcode '" .. normalized .. "' không tồn tại hoặc đã hết hạn!",
+				"Không có mã " .. normalized .. ", hoặc mã đã hết hạn.",
 				Color3.fromRGB(255, 95, 85)
 			)
 			return
@@ -393,7 +393,7 @@ function MonetizationService.Init()
 		if profile.RedeemedCodes[normalized] == true then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Bạn đã nhận quà từ mã '" .. normalized .. "' trước đó rồi!",
+				"Bạn đã dùng mã " .. normalized .. " rồi.",
 				Color3.fromRGB(255, 195, 85)
 			)
 			return
@@ -406,7 +406,7 @@ function MonetizationService.Init()
 
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
-			string.format("Nhập mã %s thành công! Nhận ngay +%d Vé Vàng!", normalized, codeSpec.RewardTickets),
+			string.format("Mã %s đúng rồi, tặng bạn %d vé.", normalized, codeSpec.RewardTickets),
 			Color3.fromRGB(95, 245, 145)
 		)
 	end)
@@ -445,7 +445,7 @@ function MonetizationService.Init()
 			then
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					"Bạn đã sở hữu gói trang bị vĩnh viễn này rồi!",
+					"Bạn đã có gói này rồi.",
 					Color3.fromRGB(115, 225, 255)
 				)
 				return
@@ -458,7 +458,7 @@ function MonetizationService.Init()
 				warn("[MonetizationService] Gamepass chua cau hinh ID that: " .. itemKey)
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					"Gói Gamepass này chưa được mở bán chính thức!",
+					"Gói này chưa mở bán.",
 					Color3.fromRGB(255, 165, 80)
 				)
 			end
@@ -475,7 +475,7 @@ function MonetizationService.Init()
 				if snap.GameEnded or (snap.Fuel >= (maxFuel - 1) and snap.Battery >= (maxBattery - 1)) then
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
-						"Xe đang đầy Xăng & Ắc-Quy tối đa (hoặc đang nghỉ chuyển chuyến), chưa cần tiếp tế!",
+						"Xăng và điện đang đầy, chưa cần tiếp tế.",
 						Color3.fromRGB(255, 210, 95)
 					)
 					return
@@ -484,7 +484,7 @@ function MonetizationService.Init()
 				if (snap and snap.GameEnded) or not DownedReviveManager.NeedsTeamReviveOrHeal() then
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
-						"Toàn đội đang khỏe mạnh, chưa cần dùng gói Hồi Sinh!",
+						"Cả đội đang khỏe, chưa cần dùng gói này.",
 						Color3.fromRGB(255, 210, 95)
 					)
 					return
@@ -499,7 +499,7 @@ function MonetizationService.Init()
 				warn("[MonetizationService] Developer Product chua cau hinh ID that: " .. itemKey)
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					"Gói tiếp tế này chưa được mở bán chính thức!",
+					"Gói này chưa mở bán.",
 					Color3.fromRGB(255, 165, 80)
 				)
 			end

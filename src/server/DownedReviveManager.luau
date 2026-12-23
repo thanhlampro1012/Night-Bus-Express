@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
+local Theme = require(Shared:WaitForChild("Theme"))
 
 local ServerFolder = script.Parent :: Instance
 local DataManager = require(ServerFolder:WaitForChild("DataManager"))
@@ -119,28 +120,13 @@ function DownedReviveManager.EnterDownedState(player: Player)
 
 	clearDownedVisuals(char)
 
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "DownedBillboard"
-	bb.Size = UDim2.fromOffset(180, 44)
-	bb.StudsOffset = Vector3.new(0, 3.4, 0)
+	local bb = Theme.FloatingLabel(root, "DownedBillboard", "Cần người đỡ dậy", Theme.COLOR.Danger, 3.4, 120)
 	bb.AlwaysOnTop = true
-	bb.MaxDistance = 120
-	bb.Parent = root
-
-	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.fromScale(1, 1)
-	lbl.BackgroundColor3 = Color3.fromRGB(165, 20, 25)
-	lbl.BackgroundTransparency = 0.15
-	lbl.Font = Enum.Font.GothamBold
-	lbl.TextScaled = true
-	lbl.TextColor3 = Color3.fromRGB(255, 235, 235)
-	lbl.Text = "GỤC NGÃ - CẦN CỨU [E]!"
-	lbl.Parent = bb
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "TeammateRevivePrompt"
-	prompt.ActionText = "Cứu Dậy " .. player.DisplayName
-	prompt.ObjectText = "Đồng Đội Bị Gục"
+	prompt.ActionText = "Đỡ dậy"
+	prompt.ObjectText = player.DisplayName
 	prompt.HoldDuration = 1.8
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
@@ -171,7 +157,7 @@ function DownedReviveManager.EnterDownedState(player: Player)
 		end
 
 		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-			string.format("%s đã cấp cứu thành công cho %s (+%d HP)!", rescuer.DisplayName, player.DisplayName, healTo),
+			string.format("%s đã đỡ %s dậy.", rescuer.DisplayName, player.DisplayName),
 			Color3.fromRGB(95, 240, 145)
 		)
 	end
@@ -212,7 +198,7 @@ function DownedReviveManager.EnterDownedState(player: Player)
 	prompt.Triggered:Connect(completeRescue)
 
 	RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-		player.DisplayName .. " đã bị Quái Sương Mù đánh gục! Hãy lại gần giữ [E] để cứu!",
+		player.DisplayName .. " bị đánh gục. Lại gần giữ E để đỡ dậy.",
 		Color3.fromRGB(255, 85, 75)
 	)
 end

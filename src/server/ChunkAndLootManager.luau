@@ -8,11 +8,13 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
+local Theme = require(Shared:WaitForChild("Theme"))
 
 local ServerFolder = script.Parent :: Instance
 local DataManager = require(ServerFolder:WaitForChild("DataManager"))
 local MonsterDirector = require(ServerFolder:WaitForChild("MonsterDirector"))
 local BusController = require(ServerFolder:WaitForChild("BusController"))
+local RoadsideBuilder = require(ServerFolder:WaitForChild("RoadsideBuilder"))
 
 local ChunkAndLootManager = {}
 
@@ -100,8 +102,8 @@ local function spawnLootPart(parent: Instance, itemId: string, worldPos: Vector3
 	part.Parent = parent
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Nhặt " .. itemInfo.DisplayName
-	prompt.ObjectText = "Vật Phẩm Sinh Tồn"
+	prompt.ActionText = "Nhặt"
+	prompt.ObjectText = itemInfo.DisplayName
 	prompt.HoldDuration = 0.25
 	prompt.MaxActivationDistance = 9
 	prompt.RequiresLineOfSight = false
@@ -125,7 +127,7 @@ local function spawnLootPart(parent: Instance, itemId: string, worldPos: Vector3
 			local actualAdded = DataManager.AddTickets(player, itemInfo.Amount, false, "Gameplay", "Pickup_TicketBundle")
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Nhặt được +" .. tostring(actualAdded) .. " Vé Vàng!",
+				"Nhặt được " .. tostring(actualAdded) .. " vé.",
 				Color3.fromRGB(255, 215, 70)
 			)
 			if onPickedUp then
@@ -138,7 +140,7 @@ local function spawnLootPart(parent: Instance, itemId: string, worldPos: Vector3
 		if #profile.CarriedItems >= maxSlots then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Túi đồ đã đầy (" .. tostring(maxSlots) .. " món)! Hãy mang về nạp cho xe trước.",
+				"Túi đầy rồi, " .. tostring(maxSlots) .. " món. Mang về xe đã.",
 				Color3.fromRGB(255, 130, 80)
 			)
 			return
@@ -173,24 +175,9 @@ local function grantItemOrDrop(
 	return false
 end
 
-local function attachEventBillboard(anchorPart: BasePart, milestoneKm: number, titleText: string, accentColor: Color3)
-	local signGui = Instance.new("BillboardGui")
-	signGui.Name = "RoadsideEventBillboard"
-	signGui.Size = UDim2.fromOffset(250, 56)
-	signGui.StudsOffset = Vector3.new(0, 4.8, 0)
-	signGui.AlwaysOnTop = false
-	signGui.MaxDistance = 230
-	signGui.Parent = anchorPart
-
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.fromScale(1, 1)
-	title.BackgroundTransparency = 0.2
-	title.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
-	title.TextColor3 = accentColor
-	title.Font = Enum.Font.GothamBold
-	title.TextScaled = true
-	title.Text = string.format("[%d KM] %s", milestoneKm, titleText)
-	title.Parent = signGui
+local function attachEventBillboard(anchorPart: BasePart, _milestoneKm: number, titleText: string, _accentColor: Color3)
+	local label = string.upper(string.sub(titleText, 1, 1)) .. string.sub(titleText, 2)
+	Theme.FloatingLabel(anchorPart, "RoadsideEventBillboard", label, Theme.COLOR.Bone, 4.8, 170)
 end
 
 local function buildAbandonedAmbulanceEvent(eventModel: Model, basePos: Vector3, sideSign: number, milestoneKm: number)
@@ -303,7 +290,7 @@ local function buildAbandonedAmbulanceEvent(eventModel: Model, basePos: Vector3,
 			MonsterDirector.SpawnAmbushGroup(cfg.AmbushMonsterType, bushOrigin, cfg.AmbushCount)
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 				string.format(
-					"CẢNH BÁO: Lục đồ ở %s vừa đánh thức %d Bóng Đen từ bụi cây!",
+					"Lục đồ ở %s làm động bụi cây. Có %d bóng đen đang ra.",
 					cfg.DisplayName,
 					cfg.AmbushCount
 				),
@@ -376,7 +363,7 @@ local function buildLockedSupplyCrateEvent(eventModel: Model, basePos: Vector3, 
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "UnlockSupplyCratePrompt"
-	prompt.ActionText = "Cạy Khóa Hòm Tiếp Tế"
+	prompt.ActionText = "Cạy khóa"
 	prompt.ObjectText = cfg.DisplayName
 	prompt.HoldDuration = cfg.UnlockHoldDuration
 	prompt.MaxActivationDistance = 9
@@ -425,14 +412,14 @@ local function buildLockedSupplyCrateEvent(eventModel: Model, basePos: Vector3, 
 		if addedScrap then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				string.format("Đã cạy %s! Nhận +%d Vé Vàng và 1 Tấm Sắt Hàn Cửa!", cfg.DisplayName, actualAdded),
+				string.format("Mở được %s: %d vé và một tấm sắt.", cfg.DisplayName, actualAdded),
 				Color3.fromRGB(255, 220, 85)
 			)
 		else
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
 				string.format(
-					"Đã cạy %s! Nhận +%d Vé Vàng — Túi đầy nên 1 Tấm Sắt đã rơi cạnh hòm!",
+					"Mở được %s: %d vé. Túi đầy nên tấm sắt để cạnh hòm.",
 					cfg.DisplayName,
 					actualAdded
 				),
@@ -500,7 +487,7 @@ local function buildFieldGeneratorEvent(eventModel: Model, basePos: Vector3, sid
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "RepairGeneratorPrompt"
-	prompt.ActionText = "Sửa & Rút Ắc-Quy Điện"
+	prompt.ActionText = "Tháo ắc quy"
 	prompt.ObjectText = cfg.DisplayName
 	prompt.HoldDuration = cfg.RepairHoldDuration
 	prompt.MaxActivationDistance = 9
@@ -540,13 +527,13 @@ local function buildFieldGeneratorEvent(eventModel: Model, basePos: Vector3, sid
 		if addedBattery then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				string.format("Đã sửa %s! Rút được 1 Ắc-Quy Điện (+40%%) nạp cho xe!", cfg.DisplayName),
+				string.format("Tháo được một bình ắc quy từ %s.", cfg.DisplayName),
 				Color3.fromRGB(95, 220, 255)
 			)
 		else
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				string.format("Đã sửa %s! Túi đầy nên 1 Ắc-Quy Điện đã rơi bên cạnh máy!", cfg.DisplayName),
+				string.format("Tháo được ắc quy từ %s. Túi đầy nên để tạm cạnh máy.", cfg.DisplayName),
 				Color3.fromRGB(255, 190, 85)
 			)
 		end
@@ -576,210 +563,6 @@ local function buildRoadsideRandomEvent(chunkModel: Model, centerZ: number, mile
 		buildLockedSupplyCrateEvent(eventModel, basePos, sideSign, milestoneKm)
 	else
 		buildFieldGeneratorEvent(eventModel, basePos, sideSign, milestoneKm)
-	end
-end
-
-local function buildStationThemeDecor(chunkModel: Model, basePos: Vector3, centerZ: number, stationNumber: number)
-	if stationNumber == 1 then
-		-- 10 KM: Trạm Xăng Bỏ Hoang (2 Trụ bơm xăng đôi đặt gọn vào giữa sân, không chồng lên hàng Loot mép hiên)
-		for idx, zOff in ipairs({ -6, 6 }) do
-			makeDecorPart(
-				chunkModel,
-				"FuelPump_" .. tostring(idx),
-				Vector3.new(2.2, 5.2, 2.6),
-				basePos + Vector3.new(-1.0, 2.6, zOff),
-				Color3.fromRGB(205, 55, 45),
-				Enum.Material.Metal
-			)
-		end
-	elseif stationNumber == 2 then
-		-- 20 KM: Quán Phở Đêm Ven Quốc Lộ (Bàn gỗ đặt lùi vào hiên, tách biệt hoàn toàn khỏi hàng Loot)
-		for idx, zOff in ipairs({ -7, 5 }) do
-			makeDecorPart(
-				chunkModel,
-				"PhoTable_" .. tostring(idx),
-				Vector3.new(4.2, 2.4, 4.2),
-				basePos + Vector3.new(-1.0, 1.2, zOff),
-				Color3.fromRGB(135, 92, 52),
-				Enum.Material.Wood
-			)
-		end
-	elseif stationNumber == 3 then
-		-- 30 KM: Bãi Phế Liệu Rỉ Sét (Container sắt chồng)
-		makeDecorPart(
-			chunkModel,
-			"RustContainerA",
-			Vector3.new(8.5, 8.2, 18),
-			basePos + Vector3.new(6, 4.1, -14),
-			Color3.fromRGB(125, 72, 48),
-			Enum.Material.CorrodedMetal
-		)
-	elseif stationNumber == 4 then
-		-- 40 KM: Trạm Kiểm Lâm Sương Mù (Chòi gác gỗ cao)
-		makeDecorPart(
-			chunkModel,
-			"WatchTower",
-			Vector3.new(7, 17, 7),
-			basePos + Vector3.new(7, 8.5, 14),
-			Color3.fromRGB(98, 74, 48),
-			Enum.Material.WoodPlanks
-		)
-	elseif stationNumber == 5 then
-		-- 50 KM: Chợ Đêm Không Người (đặt 2 sạp ở mép trước/sau sân trạm để không che khu vực loot trung tâm)
-		for idx, zOff in ipairs({ -18.5, 18.5 }) do
-			makeDecorPart(
-				chunkModel,
-				"MarketStallCounter_" .. tostring(idx),
-				Vector3.new(4.6, 2.8, 7.6),
-				basePos + Vector3.new(-3.2, 1.4, zOff),
-				Color3.fromRGB(112, 82, 54),
-				Enum.Material.WoodPlanks
-			)
-			local awning = makeDecorPart(
-				chunkModel,
-				"MarketStallAwning_" .. tostring(idx),
-				Vector3.new(5.8, 0.5, 8.6),
-				basePos + Vector3.new(-3.2, 6.2, zOff),
-				if idx == 1 then Color3.fromRGB(178, 52, 52) else Color3.fromRGB(48, 102, 165),
-				Enum.Material.Fabric
-			)
-			awning.CastShadow = false
-			local awningSnow = makeDecorPart(
-				chunkModel,
-				"MarketAwningSnow_" .. tostring(idx),
-				Vector3.new(5.6, 0.35, 8.4),
-				basePos + Vector3.new(-3.2, 6.6, zOff),
-				Color3.fromRGB(224, 236, 246),
-				Enum.Material.Snow
-			)
-			awningSnow.CanCollide = false
-			awningSnow.CastShadow = false
-		end
-		local lantern = makeDecorPart(
-			chunkModel,
-			"MarketNightLantern",
-			Vector3.new(1.4, 1.8, 1.4),
-			basePos + Vector3.new(-6.2, 7.2, 0),
-			Color3.fromRGB(255, 195, 85),
-			Enum.Material.Neon
-		)
-		lantern.CanCollide = false
-		lantern.CastShadow = false
-		local lanternLight = Instance.new("PointLight")
-		lanternLight.Color = Color3.fromRGB(255, 195, 95)
-		lanternLight.Brightness = 1.6
-		lanternLight.Range = 36
-		lanternLight.Shadows = false
-		lanternLight.Parent = lantern
-	elseif stationNumber == 6 then
-		-- 60 KM: Trạm Biến Áp Cao Thế (Trụ biến áp phát sáng xanh)
-		for idx, zOff in ipairs({ -8, 8 }) do
-			makeDecorPart(
-				chunkModel,
-				"TransformerCoil_" .. tostring(idx),
-				Vector3.new(3.5, 7.5, 3.5),
-				basePos + Vector3.new(5, 3.8, zOff),
-				Color3.fromRGB(70, 145, 195),
-				Enum.Material.Metal
-			)
-		end
-	elseif stationNumber == 7 then
-		-- 70 KM: Trạm Trú Bão Tuyết & Nhà Kho Gia Cố trước trận cuối (Update 1.1)
-		local depotWarehouse = makeDecorPart(
-			chunkModel,
-			"SnowShelterWarehouse",
-			Vector3.new(10, 9.5, 16),
-			basePos + Vector3.new(6.5, 4.75, -18),
-			Color3.fromRGB(76, 86, 98),
-			Enum.Material.DiamondPlate
-		)
-		depotWarehouse.CastShadow = false
-
-		local snowBarrier = makeDecorPart(
-			chunkModel,
-			"SnowWindBarrier",
-			Vector3.new(1.8, 4.2, 22),
-			basePos + Vector3.new(-10.8, 2.1, 14),
-			Color3.fromRGB(165, 185, 202),
-			Enum.Material.Metal
-		)
-		snowBarrier.CastShadow = false
-
-		for idx, zOff in ipairs({ -12, 12 }) do
-			local brace = makeDecorPart(
-				chunkModel,
-				"SnowRoofBrace_" .. tostring(idx),
-				Vector3.new(1.2, 11.2, 1.2),
-				basePos + Vector3.new(-9.5, 5.6, zOff),
-				Color3.fromRGB(82, 92, 104),
-				Enum.Material.Metal
-			)
-			brace.CFrame = CFrame.new(basePos + Vector3.new(-9.5, 5.6, zOff)) * CFrame.Angles(0, 0, math.rad(-10))
-		end
-
-		-- Lò sưởi thùng phi cháy ấm đặt ở góc sân sau trạm trú bão tuyết (tách biệt hoàn toàn hàng Loot)
-		makeDecorPart(
-			chunkModel,
-			"WarmthBarrel",
-			Vector3.new(2.8, 3.6, 2.8),
-			basePos + Vector3.new(-6.0, 1.8, 17.5),
-			Color3.fromRGB(68, 54, 48),
-			Enum.Material.CorrodedMetal
-		)
-		local ember = makeDecorPart(
-			chunkModel,
-			"WarmthBarrelEmber",
-			Vector3.new(2.1, 0.7, 2.1),
-			basePos + Vector3.new(-6.0, 3.7, 17.5),
-			Color3.fromRGB(255, 130, 40),
-			Enum.Material.Neon
-		)
-		ember.CanCollide = false
-		ember.CastShadow = false
-
-		local fireLight = Instance.new("PointLight")
-		fireLight.Color = Color3.fromRGB(255, 145, 65)
-		fireLight.Brightness = 2.0
-		fireLight.Range = 40
-		fireLight.Shadows = false
-		fireLight.Parent = ember
-
-		local emberEmitter = Instance.new("ParticleEmitter")
-		emberEmitter.Name = "WarmthSparks"
-		emberEmitter.Color = ColorSequence.new(Color3.fromRGB(255, 185, 70), Color3.fromRGB(255, 85, 35))
-		emberEmitter.Size = NumberSequence.new(0.32, 0.05)
-		emberEmitter.Lifetime = NumberRange.new(0.7, 1.2)
-		emberEmitter.Rate = 6
-		emberEmitter.Speed = NumberRange.new(3, 6)
-		emberEmitter.SpreadAngle = Vector2.new(20, 20)
-		emberEmitter.Parent = ember
-	elseif stationNumber == 8 then
-		-- 80 KM: Cổng Trạm Thu Phí Cuối & Bến An Toàn chắn ngang Quốc lộ!
-		makeDecorPart(
-			chunkModel,
-			"TollPillarLeft",
-			Vector3.new(4, 16, 4),
-			Vector3.new(-24, 8, centerZ),
-			Color3.fromRGB(55, 165, 95),
-			Enum.Material.Concrete
-		)
-		makeDecorPart(
-			chunkModel,
-			"TollPillarRight",
-			Vector3.new(4, 16, 4),
-			Vector3.new(24, 8, centerZ),
-			Color3.fromRGB(55, 165, 95),
-			Enum.Material.Concrete
-		)
-		local arch = makeDecorPart(
-			chunkModel,
-			"SafeHavenArch",
-			Vector3.new(52, 3.2, 4.5),
-			Vector3.new(0, 16.5, centerZ),
-			Color3.fromRGB(75, 225, 125),
-			Enum.Material.Neon
-		)
-		arch.CanCollide = false
 	end
 end
 
@@ -838,22 +621,7 @@ local function buildRoadsideTrader(chunkModel: Model, traderPos: Vector3)
 	traderLight.Shadows = false
 	traderLight.Parent = lantern
 
-	local signGui = Instance.new("BillboardGui")
-	signGui.Name = "TraderBillboard"
-	signGui.Size = UDim2.fromOffset(230, 48)
-	signGui.StudsOffset = Vector3.new(0, 3.2, 0)
-	signGui.MaxDistance = 150
-	signGui.Parent = head
-
-	local signLbl = Instance.new("TextLabel")
-	signLbl.Size = UDim2.fromScale(1, 1)
-	signLbl.BackgroundColor3 = Color3.fromRGB(24, 18, 34)
-	signLbl.BackgroundTransparency = 0.16
-	signLbl.Font = Enum.Font.GothamBlack
-	signLbl.TextScaled = true
-	signLbl.TextColor3 = Color3.fromRGB(255, 220, 95)
-	signLbl.Text = "THƯƠNG NHÂN VEN ĐƯỜNG\nĐổi Vé Vàng lấy đồ cứu nguy!"
-	signLbl.Parent = signGui
+	Theme.FloatingLabel(head, "TraderBillboard", "Bán đồ xe đêm", Theme.COLOR.Sign, 2.6, 110)
 
 	-- 3 kiện hàng bày riêng biệt cạnh Thương Nhân (tối đa 3 cái/món/trạm, chống chồng Prompt)
 	for idx, offer in ipairs(GameConfig.ROADSIDE_TRADER.Offers) do
@@ -877,8 +645,8 @@ local function buildRoadsideTrader(chunkModel: Model, traderPos: Vector3)
 
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "BuyTraderItemPrompt"
-		prompt.ActionText = string.format("Mua %s (%d Vé)", offer.Label, offer.CostTickets)
-		prompt.ObjectText = string.format("Thương Nhân (Còn %d)", stockLeft)
+		prompt.ActionText = string.format("Mua, %d vé", offer.CostTickets)
+		prompt.ObjectText = string.format("%s, còn %d", offer.Label, stockLeft)
 		prompt.HoldDuration = 0.3
 		prompt.MaxActivationDistance = 9
 		prompt.RequiresLineOfSight = false
@@ -907,7 +675,7 @@ local function buildRoadsideTrader(chunkModel: Model, traderPos: Vector3)
 			if #profile.CarriedItems >= maxSlots then
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					"Túi đồ đã đầy (" .. tostring(maxSlots) .. " món)! Hãy cất vào Kho Chung hoặc nạp xe trước khi mua.",
+					"Túi đầy rồi. Cất bớt vào kho xe rồi hãy mua.",
 					Color3.fromRGB(255, 130, 80)
 				)
 				return
@@ -916,7 +684,7 @@ local function buildRoadsideTrader(chunkModel: Model, traderPos: Vector3)
 			if not DataManager.SpendTickets(player, offer.CostTickets, "Shop", "RoadsideTrader_" .. offer.ItemId) then
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					string.format("Chưa đủ Vé Vàng! Cần %d Vé để mua %s.", offer.CostTickets, offer.Label),
+					string.format("Chưa đủ vé. Cần %d vé để mua %s.", offer.CostTickets, offer.Label),
 					Color3.fromRGB(255, 95, 85)
 				)
 				return
@@ -929,15 +697,15 @@ local function buildRoadsideTrader(chunkModel: Model, traderPos: Vector3)
 
 			if stockLeft <= 0 then
 				prompt.Enabled = false
-				prompt.ObjectText = "Thương Nhân (Hết hàng)"
+				prompt.ObjectText = offer.Label .. ", hết hàng"
 				crate.Transparency = 0.65
 			else
-				prompt.ObjectText = string.format("Thương Nhân (Còn %d)", stockLeft)
+				prompt.ObjectText = string.format("%s, còn %d", offer.Label, stockLeft)
 			end
 
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				string.format("Đã đổi %d Vé Vàng lấy 1 %s từ Thương Nhân!", offer.CostTickets, offer.Label),
+				string.format("Trả %d vé, lấy %s.", offer.CostTickets, offer.Label),
 				Color3.fromRGB(95, 245, 145)
 			)
 		end)
@@ -951,31 +719,12 @@ local function buildRoadsideStation(chunkModel: Model, centerZ: number, stationN
 	local stationName = GameConfig.STATION_THEMES[themeIndex]
 	local basePos = Vector3.new(35, 0, centerZ)
 
-	makeDecorPart(
+	RoadsideBuilder.BuildStationShell(
 		chunkModel,
-		"StationPad",
-		Vector3.new(26, 2, 56),
-		basePos + Vector3.new(0, -0.8, 0),
-		Color3.fromRGB(75, 75, 82),
-		Enum.Material.Concrete
-	)
-
-	makeDecorPart(
-		chunkModel,
-		"StationRoom",
-		Vector3.new(12, 11, 24),
-		basePos + Vector3.new(6, 5.5, 0),
-		Color3.fromRGB(98, 86, 78),
-		Enum.Material.Brick
-	)
-
-	makeDecorPart(
-		chunkModel,
-		"StationCanopy",
-		Vector3.new(22, 1, 28),
-		basePos + Vector3.new(-1, 11.5, 0),
-		Color3.fromRGB(165, 58, 48),
-		Enum.Material.Metal
+		basePos,
+		themeIndex,
+		stationName,
+		stationNumber * GameConfig.STATION_INTERVAL_KM
 	)
 
 	-- Phủ lớp tuyết mái hiên & ụ tuyết bên hông tại các Trạm trên Tuyến Đèo Bão Tuyết (30 KM - 80 KM)
@@ -984,7 +733,7 @@ local function buildRoadsideStation(chunkModel: Model, centerZ: number, stationN
 			chunkModel,
 			"StationSnowRoof",
 			Vector3.new(21.6, 0.7, 27.6),
-			basePos + Vector3.new(-1, 12.35, 0),
+			basePos + Vector3.new(-1, 12.2, 0),
 			Color3.fromRGB(224, 236, 248),
 			Enum.Material.Snow
 		)
@@ -1003,47 +752,16 @@ local function buildRoadsideStation(chunkModel: Model, centerZ: number, stationN
 		snowDrift.CastShadow = false
 	end
 
-	local beacon = makeDecorPart(
-		chunkModel,
-		"StationBeacon",
-		Vector3.new(1.2, 3.2, 16),
-		basePos + Vector3.new(-11.5, 11.8, 0),
-		if themeIndex == 8 then Color3.fromRGB(85, 245, 135) else Color3.fromRGB(255, 190, 75),
-		Enum.Material.Neon
-	)
-	beacon.CanCollide = false
-
-	local light = Instance.new("PointLight")
-	light.Range = 55
-	light.Brightness = 2.2
-	light.Shadows = false
-	light.Color = beacon.Color
-	light.Parent = beacon
-
-	local signGui = Instance.new("BillboardGui")
-	signGui.Size = UDim2.fromOffset(260, 64)
-	signGui.StudsOffset = Vector3.new(0, 4.5, 0)
-	signGui.AlwaysOnTop = false
-	signGui.MaxDistance = 230
-	signGui.Parent = beacon
-
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.fromScale(1, 1)
-	title.BackgroundTransparency = 0.2
-	title.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
-	title.TextColor3 = Color3.fromRGB(255, 220, 110)
-	title.Font = Enum.Font.GothamBold
-	title.TextScaled = true
-	title.Text = string.format("[%d KM] %s", stationNumber * GameConfig.STATION_INTERVAL_KM, stationName)
-	title.Parent = signGui
-
-	buildStationThemeDecor(chunkModel, basePos, centerZ, themeIndex)
+	RoadsideBuilder.BuildStationExtras(chunkModel, basePos, themeIndex)
+	if themeIndex == 8 then
+		RoadsideBuilder.BuildTollGate(chunkModel, centerZ)
+	end
 
 	-- Thương Nhân Ven Đường xuất hiện tại Trạm 40 KM (phía trước hiên) & Trạm 70 KM (cạnh bếp lửa sưởi ấm)
 	if themeIndex == 4 then
 		buildRoadsideTrader(chunkModel, basePos + Vector3.new(-2.0, 0, -19.0))
 	elseif themeIndex == 7 then
-		buildRoadsideTrader(chunkModel, basePos + Vector3.new(-0.8, 0, 19.0))
+		buildRoadsideTrader(chunkModel, basePos + Vector3.new(-1.6, 0, 18.6))
 	end
 
 	local lootCount = if stationNumber >= 5 then 6 else 5
@@ -1069,7 +787,7 @@ end
 
 local OBSTACLE_LANES = { -12.0, 0.0, 12.0 }
 
-local function buildHighwayObstacle(chunkModel: Model, centerZ: number, chunkIndex: number)
+local function buildHighwayObstacle(chunkModel: Model, centerZ: number, chunkIndex: number, laneIndex: number)
 	local obsFolder = chunkModel:FindFirstChild("RoadObstacles") :: Folder?
 	if not obsFolder then
 		local created = Instance.new("Folder")
@@ -1081,9 +799,9 @@ local function buildHighwayObstacle(chunkModel: Model, centerZ: number, chunkInd
 		return
 	end
 
-	-- Mỗi đoạn đường thường (từ chunk 3 trở đi, không trùng trạm dừng) có 1 chướng ngại vật chắn 1 trong 3 làn
-	local laneX = OBSTACLE_LANES[((chunkIndex * 7 + math.random(0, 2)) % 3) + 1]
-	local obsZ = centerZ + math.random(-65, 65)
+	-- Mỗi vật cản chắn đúng 1 trong 3 làn, luôn còn làn trống để né
+	local laneX = OBSTACLE_LANES[laneIndex] or 0
+	local obsZ = centerZ + math.random(-26, 26)
 	-- Từ mốc 30 KM (chunk 12+) ưu tiên dày đặc biến thể Tảng Băng Đá Sạt Lở (Update 1.1)
 	local variant = if chunkIndex >= 12 and (chunkIndex % 2 == 1) then 3 else ((chunkIndex % 3) + 1)
 
@@ -1098,7 +816,7 @@ local function buildHighwayObstacle(chunkModel: Model, centerZ: number, chunkInd
 			Enum.Material.CorrodedMetal
 		)
 		wreck:SetAttribute("IsRoadObstacle", true)
-		wreck:SetAttribute("ObstacleName", "XÁC XE TẢI HỎNG")
+		wreck:SetAttribute("ObstacleName", "xác xe tải")
 		BusController.RegisterRoadObstacle(wreck)
 
 		local reflector = makeDecorPart(
@@ -1127,7 +845,7 @@ local function buildHighwayObstacle(chunkModel: Model, centerZ: number, chunkInd
 			Enum.Material.Wood
 		)
 		fallenTree:SetAttribute("IsRoadObstacle", true)
-		fallenTree:SetAttribute("ObstacleName", "CÂY ĐỔ NGANG ĐƯỜNG")
+		fallenTree:SetAttribute("ObstacleName", "cây đổ")
 		BusController.RegisterRoadObstacle(fallenTree)
 
 		local strip = makeDecorPart(
@@ -1156,7 +874,7 @@ local function buildHighwayObstacle(chunkModel: Model, centerZ: number, chunkInd
 			Enum.Material.Ice
 		)
 		iceBoulder:SetAttribute("IsRoadObstacle", true)
-		iceBoulder:SetAttribute("ObstacleName", "TẢNG BĂNG ĐÁ SẠT LỞ")
+		iceBoulder:SetAttribute("ObstacleName", "tảng băng sạt xuống")
 		iceBoulder:SetAttribute("ObstacleDamage", GameConfig.BUS.IceObstacleCrashDamage)
 		iceBoulder:SetAttribute("ObstacleSlowFactor", GameConfig.BUS.IceObstacleSlowFactor)
 		BusController.RegisterRoadObstacle(iceBoulder)
@@ -1292,12 +1010,12 @@ local function buildCollapsedBridgeSegment(chunkModel: Model, centerZ: number, c
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Size = UDim2.fromScale(1, 1)
-	lbl.BackgroundColor3 = Color3.fromRGB(18, 22, 38)
+	lbl.BackgroundColor3 = Color3.fromRGB(236, 196, 60)
 	lbl.BorderSizePixel = 0
-	lbl.Font = Enum.Font.GothamBlack
+	lbl.Font = Theme.FONT.Sign
 	lbl.TextScaled = true
-	lbl.TextColor3 = Color3.fromRGB(145, 215, 255)
-	lbl.Text = "CẦU TREO BÃO SÉT — NÉ HỐ SẬP & CỘT SÉT!"
+	lbl.TextColor3 = Color3.fromRGB(34, 28, 22)
+	lbl.Text = "Cầu yếu, giảm tốc độ"
 	lbl.Parent = sg
 
 	-- 2 hố sập mặt cầu lệch làn nhau (luôn chừa 2 làn nguyên vẹn để tài xế đánh lái né mượt)
@@ -1323,7 +1041,7 @@ local function buildCollapsedBridgeSegment(chunkModel: Model, centerZ: number, c
 		hole.CanCollide = false
 		hole.CastShadow = false
 		hole:SetAttribute("IsRoadObstacle", true)
-		hole:SetAttribute("ObstacleName", "HỐ SẬP MẶT CẦU")
+		hole:SetAttribute("ObstacleName", "hố sập trên cầu")
 		hole:SetAttribute("ObstacleDamage", GameConfig.COLLAPSED_BRIDGE.BridgeHoleDamage)
 		hole:SetAttribute("ObstacleSlowFactor", GameConfig.COLLAPSED_BRIDGE.BridgeHoleSlowFactor)
 		BusController.RegisterRoadObstacle(hole)
@@ -1425,12 +1143,12 @@ local function buildDarkTunnelSegment(chunkModel: Model, centerZ: number)
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Size = UDim2.fromScale(1, 1)
-	lbl.BackgroundColor3 = Color3.fromRGB(26, 18, 16)
+	lbl.BackgroundColor3 = Color3.fromRGB(236, 196, 60)
 	lbl.BorderSizePixel = 0
-	lbl.Font = Enum.Font.GothamBlack
+	lbl.Font = Theme.FONT.Sign
 	lbl.TextScaled = true
-	lbl.TextColor3 = Color3.fromRGB(255, 185, 65)
-	lbl.Text = "HẦM XUYÊN NÚI TỐI ĐEN — BẬT ĐÈN PHA [F]!"
+	lbl.TextColor3 = Color3.fromRGB(34, 28, 22)
+	lbl.Text = "Vào hầm, bật đèn"
 	lbl.Parent = sg
 end
 
@@ -1479,74 +1197,15 @@ local function buildHighwayScenery(
 		end
 	end
 
-	-- 2. Hàng cây thông 2 tầng tán & đá tảng ven lề sâu (|X| = 52..62, tránh tuyệt đối lòng đường & trạm dừng)
-	local leafColor = if isSnowPassZone then Color3.fromRGB(178, 206, 224) else Color3.fromRGB(24, 52, 34)
-	local upperLeafColor = if isSnowPassZone then Color3.fromRGB(218, 234, 246) else Color3.fromRGB(32, 68, 44)
-	local leafMat = if isSnowPassZone then Enum.Material.Snow else Enum.Material.Grass
-	for idx, zOff in ipairs({ -70, 55 }) do
-		for _, side in ipairs({ -1, 1 }) do
-			if not (hasStationOnRight and side == 1) then
-				local treeX = side * (52 + ((chunkIndex * 5 + idx * 3) % 10))
-				local trunk = makeDecorPart(
-					chunkModel,
-					"RoadsidePineTrunk",
-					Vector3.new(1.7, 9.0, 1.7),
-					Vector3.new(treeX, 4.5, centerZ + zOff),
-					Color3.fromRGB(72, 50, 34),
-					Enum.Material.Wood
-				)
-				trunk.CanCollide = false
-				trunk.CastShadow = false
-
-				local canopyLow = makeDecorPart(
-					chunkModel,
-					"RoadsidePineCanopyLower",
-					Vector3.new(9.2, 6.2, 9.2),
-					Vector3.new(treeX, 10.6, centerZ + zOff),
-					leafColor,
-					leafMat
-				)
-				canopyLow.CanCollide = false
-				canopyLow.CastShadow = false
-
-				local canopyHigh = makeDecorPart(
-					chunkModel,
-					"RoadsidePineCanopyUpper",
-					Vector3.new(5.4, 6.5, 5.4),
-					Vector3.new(treeX, 16.4, centerZ + zOff),
-					upperLeafColor,
-					leafMat
-				)
-				canopyHigh.CanCollide = false
-				canopyHigh.CastShadow = false
-
-				if idx == 1 and ((chunkIndex + side) % 2 == 0) then
-					local rock = makeDecorPart(
-						chunkModel,
-						"RoadsideBoulder",
-						Vector3.new(4.6, 2.8, 4.2),
-						Vector3.new(treeX - side * 8.0, 1.2, centerZ + zOff + 18),
-						if isSnowPassZone then Color3.fromRGB(165, 184, 198) else Color3.fromRGB(74, 78, 84),
-						if isSnowPassZone then Enum.Material.Snow else Enum.Material.Slate
-					)
-					rock.CanCollide = false
-					rock.CastShadow = false
-				end
-			end
-		end
-	end
-
 	-- 3. Biển báo cột mốc đặc biệt bên lề trái (1.5 KM, 30 KM Đèo Bão Tuyết, 75 KM Cảnh Báo Boss)
 	local signText: string? = nil
-	local signColor = Color3.fromRGB(255, 220, 95)
+	local signColor = Color3.fromRGB(246, 246, 236)
 	if chunkIndex == 1 then
-		signText = "QUỐC LỘ ĐÊM -> 80 KM | GIỮ ĐÈN PHA [F]"
+		signText = "Trạm thu phí 80 km"
 	elseif chunkIndex == 12 then
-		signText = "30 KM: ĐÈO BÃO TUYẾT! BĂNG QUÁI SỢ CÒI [H]"
-		signColor = Color3.fromRGB(130, 238, 255)
+		signText = "Đèo tuyết, bấm còi khi vào cua"
 	elseif chunkIndex == 30 then
-		signText = "75 KM: SẮP TỚI TRẠM THU PHÍ 80 KM - CẢNH BÁO BOSS!"
-		signColor = Color3.fromRGB(255, 115, 85)
+		signText = "Trạm thu phí còn 5 km"
 	end
 
 	if signText then
@@ -1564,9 +1223,9 @@ local function buildHighwayScenery(
 		local signBoard = makeDecorPart(
 			chunkModel,
 			"HighwaySignBoard",
-			Vector3.new(9.5, 3.2, 0.4),
-			Vector3.new(-26.5, 8.2, centerZ + 40),
-			Color3.fromRGB(24, 34, 48),
+			Vector3.new(12, 3.4, 0.4),
+			Vector3.new(-26.5, 9.2, centerZ + 40),
+			Color3.fromRGB(24, 92, 60),
 			Enum.Material.Metal
 		)
 		signBoard.CanCollide = false
@@ -1582,9 +1241,9 @@ local function buildHighwayScenery(
 
 		local lbl = Instance.new("TextLabel")
 		lbl.Size = UDim2.fromScale(1, 1)
-		lbl.BackgroundColor3 = Color3.fromRGB(20, 28, 42)
+		lbl.BackgroundColor3 = Color3.fromRGB(24, 92, 60)
 		lbl.BorderSizePixel = 0
-		lbl.Font = Enum.Font.GothamBlack
+		lbl.Font = Theme.FONT.Sign
 		lbl.TextScaled = true
 		lbl.TextWrapped = true
 		lbl.TextColor3 = signColor
@@ -1618,8 +1277,8 @@ local function createChunk(chunkIndex: number): Model
 		Vector3.new(0, -1, centerZ),
 		if isBridge
 			then Color3.fromRGB(64, 70, 80)
-			elseif isSnowPassZone then Color3.fromRGB(54, 62, 74)
-			else Color3.fromRGB(42, 44, 48),
+			elseif isSnowPassZone then Color3.fromRGB(86, 94, 106)
+			else Color3.fromRGB(76, 76, 78),
 		if isBridge then Enum.Material.Concrete else Enum.Material.Asphalt
 	)
 	asphalt.CastShadow = false
@@ -1630,9 +1289,9 @@ local function createChunk(chunkIndex: number): Model
 			local shoulder = makeDecorPart(
 				chunk,
 				"ForestShoulder",
-				Vector3.new(75, 2, chunkLen),
-				Vector3.new(side * (GameConfig.ROAD_WIDTH * 0.5 + 37.5), -1.1, centerZ),
-				if isSnowPassZone then Color3.fromRGB(192, 214, 232) else Color3.fromRGB(28, 42, 32),
+				Vector3.new(210, 2, chunkLen),
+				Vector3.new(side * (GameConfig.ROAD_WIDTH * 0.5 + 105), -1.1, centerZ),
+				if isSnowPassZone then Color3.fromRGB(192, 214, 232) else Color3.fromRGB(66, 84, 52),
 				if isSnowPassZone then Enum.Material.Snow else Enum.Material.Grass
 			)
 			shoulder.CastShadow = false
@@ -1645,11 +1304,25 @@ local function createChunk(chunkIndex: number): Model
 			"CenterLine",
 			Vector3.new(0.7, 0.08, 18),
 			Vector3.new(0, 0.05, centerZ - chunkLen * 0.42 + dash * 40),
-			Color3.fromRGB(215, 175, 55),
+			Color3.fromRGB(238, 196, 74),
 			Enum.Material.SmoothPlastic
 		)
 		line.CanCollide = false
 		line.CastShadow = false
+	end
+
+	-- Vạch trắng hai mép đường để tài xế thấy lề trong sương
+	for _, side in ipairs({ -1, 1 }) do
+		local edge = makeDecorPart(
+			chunk,
+			"EdgeLine",
+			Vector3.new(0.5, 0.08, chunkLen),
+			Vector3.new(side * (GameConfig.ROAD_WIDTH * 0.5 - 1.2), 0.05, centerZ),
+			Color3.fromRGB(226, 224, 214),
+			Enum.Material.SmoothPlastic
+		)
+		edge.CanCollide = false
+		edge.CastShadow = false
 	end
 
 	-- Mỗi 10 KM dựng Trạm; mốc lẻ dựng Sự kiện; chunk 19/21 dựng Hầm Tối; chunk 25/27 dựng Cầu Treo Bão Sét
@@ -1665,11 +1338,19 @@ local function createChunk(chunkIndex: number): Model
 			buildDarkTunnelSegment(chunk, centerZ)
 		end
 		if chunkIndex >= 3 then
-			buildHighwayObstacle(chunk, centerZ, chunkIndex)
+			-- Càng về sau vật cản càng dày: 1 vật, rồi 2 vật lệch làn nhau từ km 20
+			local firstLane = math.random(1, 3)
+			buildHighwayObstacle(chunk, centerZ + 58, chunkIndex, firstLane)
+			if chunkIndex >= 8 then
+				buildHighwayObstacle(chunk, centerZ - 58, chunkIndex + 1, ((firstLane + math.random(0, 1)) % 3) + 1)
+			end
 		end
 	end
 
 	buildHighwayScenery(chunk, centerZ, chunkIndex, hasStation, isSnowPassZone, isTunnel or isBridge)
+	if not isTunnel and not isBridge then
+		RoadsideBuilder.BuildScenery(chunk, centerZ, chunkIndex, hasStation or roadsideMilestoneKm ~= nil, roadsideMilestoneKm ~= nil)
+	end
 
 	return chunk
 end
