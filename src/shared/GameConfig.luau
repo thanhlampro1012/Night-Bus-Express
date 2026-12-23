@@ -1,6 +1,6 @@
 --!strict
 -- Cấu hình cân bằng trung tâm cho Game 1: Chuyến Xe Đêm Xuyên Sương (Night Bus Express)
--- Phiên bản 2.0: xe nặng và chậm hơn, xăng tốn thật, có khách đi đêm
+-- Phiên bản 2.2 (Full MVP Verified cho Antigravity IDE)
 
 local GameConfig = {}
 
@@ -17,30 +17,30 @@ GameConfig.ROAD_WIDTH = 46
 GameConfig.CHUNKS_AHEAD = 5
 GameConfig.CHUNKS_BEHIND = 2
 
--- Thông tin bản cập nhật hiện tại
+-- Thông tin bản cập nhật tuần này (Update 1.1 - Tuyến Đèo Bão Tuyết)
 GameConfig.CURRENT_UPDATE = {
-	Version = "2.0",
-	Title = "Khách đi đêm",
-	WelcomeBanner = "Đêm nay có khách đợi ở bến. Hỏi chuyện họ trước khi cho lên xe.",
+	Version = "1.1",
+	Title = "Update 1.1 - Tuyến Đèo Bão Tuyết",
+	WelcomeBanner = "CHÀO MỪNG UPDATE 1.1 - TUYẾN ĐÈO BÃO TUYẾT! Nhập mã SNOWPASS11 (+60 Vé) | Từ 30 KM cẩn thận Băng Quái (khắc chế bằng Còi Xe [H])!",
 	Giftcode = "SNOWPASS11",
 	SnowZoneStartKm = 30,
 }
 
 -- 2. Thông số kỹ thuật của Xe Khách Đêm
 GameConfig.BUS = {
-	MaxSpeed = 48, -- Tốc độ tối đa (studs/s), 80 km chạy thẳng mất khoảng 3 phút chưa tính dừng trạm
-	ReverseSpeed = 14,
-	Acceleration = 17, -- xe khách nặng, lên ga từ từ
-	BrakingPower = 40,
+	MaxSpeed = 62, -- Tốc độ tối đa (studs/s)
+	ReverseSpeed = 22,
+	Acceleration = 38,
+	BrakingPower = 75,
 	SteerSpeed = 24,
 	MaxLateralOffset = 15,
 
 	MaxFuel = 100,
-	FuelBurnPerSecondAtFullThrottle = 1.9, -- Một bình đi được khoảng 25 km, tài xế chạy một mình khoảng 37 km
+	FuelBurnPerSecondAtFullThrottle = 0.72, -- Chạy được ~22-25 km mỗi bình đầy nếu không có Tài Xế Đêm
 
 	MaxBattery = 100,
 	BatteryDrainLightsOff = 0.12,
-	BatteryDrainLightsOn = 0.62, -- Đèn pha đốt ắc quy nhanh gấp 5 lần nhưng thiêu đốt Bóng Đen
+	BatteryDrainLightsOn = 0.58, -- Đèn pha đốt ắc-quy nhanh gấp ~4.8 lần nhưng thiêu đốt Bóng Đen
 	BatteryRechargeIdleRate = 0.08, -- Máy phát sạc nhẹ khi xe chạy tốc độ vừa và tắt đèn pha
 
 	MaxWindowArmor = 100, -- Máu tối đa mỗi tấm giáp cửa sổ (4 cửa sổ)
@@ -69,7 +69,7 @@ export type ClassSpec = {
 GameConfig.CLASSES = {
 	Driver = {
 		Id = "Driver",
-		DisplayName = "Tài xế",
+		DisplayName = "Tài Xế Đêm",
 		CostTickets = 0,
 		FuelSaveMultiplier = 0.80,
 		WalkSpeedBonus = 0,
@@ -78,11 +78,11 @@ GameConfig.CLASSES = {
 		ReviveHealthRestore = 55,
 		PassiveHealPer2Sec = 0,
 		StarterItems = { "FuelCan" },
-		Description = "Cầm lái thì xe ăn ít xăng hơn một phần năm. Mang theo một can xăng.",
+		Description = "Giảm 20% tiêu hao xăng khi cầm lái. Tặng sẵn 1 Can Xăng đầu chuyến.",
 	},
 	Scout = {
 		Id = "Scout",
-		DisplayName = "Trinh sát",
+		DisplayName = "Trinh Sát",
 		CostTickets = 100,
 		FuelSaveMultiplier = 1.0,
 		WalkSpeedBonus = 4, -- WalkSpeed 16 -> 20 (+25%)
@@ -91,11 +91,11 @@ GameConfig.CLASSES = {
 		ReviveHealthRestore = 55,
 		PassiveHealPer2Sec = 0,
 		StarterItems = { "BatteryCell" },
-		Description = "Chạy bộ nhanh hơn một phần tư. Mang theo một bình ắc quy.",
+		Description = "Chạy bộ tìm đồ ở trạm dừng nhanh hơn 25%. Tặng sẵn 1 Pin Ắc-quy.",
 	},
 	Medic = {
 		Id = "Medic",
-		DisplayName = "Y tá ca đêm",
+		DisplayName = "Y Tá Ca Đêm",
 		CostTickets = 180,
 		FuelSaveMultiplier = 1.0,
 		WalkSpeedBonus = 1,
@@ -104,11 +104,11 @@ GameConfig.CLASSES = {
 		ReviveHealthRestore = 85, -- Đồng đội được Y Tá cứu dậy có 85 HP
 		PassiveHealPer2Sec = 2, -- Tự hồi nhẹ 1 HP/s (2 HP mỗi 2s)
 		StarterItems = { "Medkit", "Medkit" },
-		Description = "Đỡ người bị gục nhanh gấp đôi, vết thương tự lành dần. Mang theo hai hộp cứu thương.",
+		Description = "Cứu đồng đội nhanh gấp đôi (85 HP), tự hồi 1 HP/s. Tặng 2 Hộp Cứu Thương.",
 	},
 	Mechanic = {
 		Id = "Mechanic",
-		DisplayName = "Thợ máy",
+		DisplayName = "Thợ Máy Bậc Thầy",
 		CostTickets = 250,
 		RequiresVIPOrUnlock = true,
 		FuelSaveMultiplier = 0.95,
@@ -118,7 +118,7 @@ GameConfig.CLASSES = {
 		ReviveHealthRestore = 55,
 		PassiveHealPer2Sec = 0,
 		StarterItems = { "ScrapMetal", "ScrapMetal" },
-		Description = "Một tấm sắt hàn được bằng một tấm rưỡi. Mang theo hai tấm sắt.",
+		Description = "Hàn giáp cửa xe +50% hiệu quả. Tặng sẵn 2 Tấm Sắt Gia Cố.",
 	},
 } :: { [string]: ClassSpec }
 
@@ -135,7 +135,7 @@ export type LootSpec = {
 GameConfig.LOOT_ITEMS = {
 	FuelCan = {
 		Id = "FuelCan",
-		DisplayName = "Can xăng",
+		DisplayName = "Can Xăng (+35%)",
 		RestoreType = "Fuel",
 		Amount = 35,
 		Color = Color3.fromRGB(220, 55, 45),
@@ -143,7 +143,7 @@ GameConfig.LOOT_ITEMS = {
 	},
 	BatteryCell = {
 		Id = "BatteryCell",
-		DisplayName = "Ắc quy",
+		DisplayName = "Ắc-Quy Điện (+40%)",
 		RestoreType = "Battery",
 		Amount = 40,
 		Color = Color3.fromRGB(45, 170, 235),
@@ -151,7 +151,7 @@ GameConfig.LOOT_ITEMS = {
 	},
 	ScrapMetal = {
 		Id = "ScrapMetal",
-		DisplayName = "Tấm sắt",
+		DisplayName = "Tấm Sắt Hàn Cửa (+45 Giáp)",
 		RestoreType = "Armor",
 		Amount = 45,
 		Color = Color3.fromRGB(145, 155, 165),
@@ -159,7 +159,7 @@ GameConfig.LOOT_ITEMS = {
 	},
 	Medkit = {
 		Id = "Medkit",
-		DisplayName = "Hộp cứu thương",
+		DisplayName = "Hộp Cứu Thương (+60 HP)",
 		RestoreType = "Health",
 		Amount = 60,
 		Color = Color3.fromRGB(65, 205, 95),
@@ -167,7 +167,7 @@ GameConfig.LOOT_ITEMS = {
 	},
 	TicketBundle = {
 		Id = "TicketBundle",
-		DisplayName = "Xấp vé",
+		DisplayName = "Túi Vé Vàng (+15 Vé)",
 		RestoreType = "Tickets",
 		Amount = 15,
 		Color = Color3.fromRGB(255, 205, 55),
@@ -177,14 +177,14 @@ GameConfig.LOOT_ITEMS = {
 
 -- 5. Chủ đề kiến trúc 8 Trạm dừng mỗi 10 KM
 GameConfig.STATION_THEMES = {
-	"Trạm xăng Ba Cây", -- 10 KM: Trụ bơm xăng đôi & mái tôn đỏ
-	"Quán phở đêm", -- 20 KM: Bàn ghế gỗ & đèn lồng đỏ
-	"Bãi phế liệu", -- 30 KM: Thùng container chồng & nhiều Tấm Sắt
-	"Trạm kiểm lâm", -- 40 KM: Chòi gác gỗ cao & đèn pha trạm
-	"Chợ đêm", -- 50 KM: Sạp hàng bạt & túi Vé Vàng
-	"Trạm biến áp", -- 60 KM: Cuộn biến áp đôi & nhiều Ắc-quy
-	"Khu nhà kho", -- 70 KM: Kho hàng lớn trước trận cuối
-	"Trạm thu phí", -- 80 KM: Cổng Trạm Thu Phí & Boss cuối
+	"Trạm Xăng Bỏ Hoang", -- 10 KM: Trụ bơm xăng đôi & mái tôn đỏ
+	"Quán Phở Đêm Ven Quốc Lộ", -- 20 KM: Bàn ghế gỗ & đèn lồng đỏ
+	"Bãi Phế Liệu Rỉ Sét", -- 30 KM: Thùng container chồng & nhiều Tấm Sắt
+	"Trạm Kiểm Lâm Sương Mù", -- 40 KM: Chòi gác gỗ cao & đèn pha trạm
+	"Chợ Đêm Không Người", -- 50 KM: Sạp hàng bạt & túi Vé Vàng
+	"Trạm Biến Áp Cao Thế", -- 60 KM: Cuộn biến áp đôi & nhiều Ắc-quy
+	"Khu Nhà Kho Quốc Lộ", -- 70 KM: Kho hàng lớn trước trận cuối
+	"Trạm Thu Phí Cuối - Bến An Toàn", -- 80 KM: Cổng Trạm Thu Phí & Boss cuối
 }
 
 -- 6. Hệ thống 5 Loại Quái Sương Mù (bao gồm Băng Quái Update 1.1 từ 30 KM & TollBoss 80 KM)
@@ -209,7 +209,7 @@ export type MonsterSpec = {
 
 GameConfig.MONSTERS = {
 	ShadowWalker = {
-		DisplayName = "Bóng đen",
+		DisplayName = "Bóng Đen Sương Mù",
 		MaxHealth = 45,
 		MoveSpeed = 19,
 		DamageToArmor = 10,
@@ -222,7 +222,7 @@ GameConfig.MONSTERS = {
 		Scale = Vector3.new(3.0, 5.5, 2.0),
 	},
 	GlassCrawler = {
-		DisplayName = "Kẻ bám kính",
+		DisplayName = "Kẻ Bám Kính",
 		MaxHealth = 65,
 		MoveSpeed = 25,
 		DamageToArmor = 16,
@@ -235,7 +235,7 @@ GameConfig.MONSTERS = {
 		Scale = Vector3.new(3.2, 3.6, 3.2),
 	},
 	FogBrute = {
-		DisplayName = "Con to mù",
+		DisplayName = "Dị Vật Khổng Lồ Mù Sáng",
 		MaxHealth = 180,
 		MoveSpeed = 30,
 		DamageToArmor = 32,
@@ -248,7 +248,7 @@ GameConfig.MONSTERS = {
 		Scale = Vector3.new(6.5, 9.5, 5.0),
 	},
 	TollBoss = {
-		DisplayName = "Người gác trạm",
+		DisplayName = "Thực Thể Trạm Thu Phí",
 		MaxHealth = 420,
 		MoveSpeed = 24,
 		DamageToArmor = 36,
@@ -261,7 +261,7 @@ GameConfig.MONSTERS = {
 		Scale = Vector3.new(8.5, 12.5, 6.0),
 	},
 	FrostWraith = {
-		DisplayName = "Băng quái",
+		DisplayName = "Băng Quái Đèo Tuyết",
 		MaxHealth = 115,
 		MoveSpeed = 27,
 		DamageToArmor = 22,
@@ -279,8 +279,6 @@ GameConfig.MONSTERS = {
 		Scale = Vector3.new(4.2, 7.2, 3.4),
 	},
 } :: { [string]: MonsterSpec }
-
-GameConfig.STATION_LIGHT_SPAWN_SLOWDOWN = 2.4 -- Đỗ ở trạm: quái ra thưa hơn chừng này lần
 
 GameConfig.HORN_COUNTER = {
 	BlastRadius = 72,
@@ -376,7 +374,7 @@ GameConfig.ROADSIDE_EVENTS = {
 	ShoulderOffsetX = 35, -- Đặt bên lề cỏ, cách mép lòng đường Asphalt (23 studs) an toàn
 	EventTypes = { "AbandonedAmbulance", "LockedSupplyCrate", "FieldGenerator" },
 	AbandonedAmbulance = {
-		DisplayName = "xe cứu thương bỏ lại",
+		DisplayName = "Xe Cứu Thương Bỏ Hoang",
 		MedkitCount = 2,
 		AmbushChance = 0.50, -- 50% đánh thức 2 ShadowWalker từ bụi cây khi nhặt Medkit
 		AmbushMonsterType = "ShadowWalker",
@@ -384,13 +382,13 @@ GameConfig.ROADSIDE_EVENTS = {
 		BeaconBlinkInterval = 0.45,
 	},
 	LockedSupplyCrate = {
-		DisplayName = "hòm tiếp tế",
+		DisplayName = "Hòm Tiếp Tế Quân Sự",
 		UnlockHoldDuration = 1.8,
 		RewardTicketItem = "TicketBundle",
 		RewardArmorItem = "ScrapMetal",
 	},
 	FieldGenerator = {
-		DisplayName = "máy phát điện",
+		DisplayName = "Trạm Phát Điện Dã Chiến",
 		RepairHoldDuration = 1.5,
 		RewardBatteryItem = "BatteryCell",
 	},
@@ -414,44 +412,44 @@ GameConfig.BUS_SKIN_ORDER = { "ClassicYellow", "MilitaryArmor", "CrimsonExpress"
 GameConfig.BUS_SKINS = {
 	ClassicYellow = {
 		Id = "ClassicYellow",
-		DisplayName = "Xe đò vàng",
+		DisplayName = "Xe Đò Vàng Cổ Điển",
 		CostTickets = 0,
 		SideWallColor = Color3.fromRGB(215, 160, 45),
 		AccentColor = Color3.fromRGB(190, 65, 50),
 		RoofColor = Color3.fromRGB(225, 220, 205),
 		Material = Enum.Material.Metal,
-		Description = "Màu gốc của nhà xe Sương Đêm.",
+		Description = "Sơn vàng cam cổ điển mặc định của chuyến xe đêm.",
 	},
 	MilitaryArmor = {
 		Id = "MilitaryArmor",
-		DisplayName = "Xe xanh rêu",
+		DisplayName = "Xe Quân Sự Xanh Rêu",
 		CostTickets = 180,
 		SideWallColor = Color3.fromRGB(68, 92, 62),
 		AccentColor = Color3.fromRGB(48, 56, 46),
 		RoofColor = Color3.fromRGB(92, 102, 86),
 		Material = Enum.Material.DiamondPlate,
-		Description = "Xe tải quân đội cũ, sơn lại chạy khách.",
+		Description = "Lớp sơn dã chiến xanh rêu chịu sương mù.",
 	},
 	CrimsonExpress = {
 		Id = "CrimsonExpress",
-		DisplayName = "Xe đen viền đỏ",
+		DisplayName = "Xe Bọc Thép Đen Đỏ",
 		CostTickets = 380,
 		SideWallColor = Color3.fromRGB(32, 34, 42),
 		AccentColor = Color3.fromRGB(185, 32, 42),
 		RoofColor = Color3.fromRGB(48, 22, 28),
 		Material = Enum.Material.DiamondPlate,
-		Description = "Đi trong đêm chỉ thấy mỗi viền đỏ.",
+		Description = "Giáp thân đen tuyền phối đỏ thẫm nổi bật giữa đêm.",
 	},
 	NightmarePhantom = {
 		Id = "NightmarePhantom",
-		DisplayName = "Xe trăng máu",
+		DisplayName = "Chiến Xa Huyết Nguyệt",
 		CostTickets = 0,
 		RequiredAchievement = "NightmareSurvivor",
 		SideWallColor = Color3.fromRGB(22, 16, 28),
 		AccentColor = Color3.fromRGB(218, 34, 52),
 		RoofColor = Color3.fromRGB(38, 14, 24),
 		Material = Enum.Material.Metal,
-		Description = "Dành cho người đã về bến giữa đêm trăng máu.",
+		Description = "Skin danh dự độc quyền: Thắng 80 KM ở Chế Độ Ác Mộng để mở khóa!",
 	},
 } :: { [string]: BusSkinSpec }
 
@@ -466,17 +464,17 @@ GameConfig.GIFTCODES = {
 	NIGHTBUS80 = {
 		Code = "NIGHTBUS80",
 		RewardTickets = 75,
-		Description = "Quà người mới",
+		Description = "Quà Tân Thủ Tuyến Đêm 80 KM (+75 Vé Vàng)",
 	},
 	FOGDRIVER = {
 		Code = "FOGDRIVER",
 		RewardTickets = 50,
-		Description = "Quà tài xế",
+		Description = "Quà Tài Xế Xuyên Sương (+50 Vé Vàng)",
 	},
 	SNOWPASS11 = {
 		Code = "SNOWPASS11",
 		RewardTickets = 60,
-		Description = "Quà đèo tuyết",
+		Description = "Quà Mừng Update 1.1 - Tuyến Đèo Bão Tuyết (+60 Vé Vàng)",
 	},
 } :: { [string]: GiftcodeSpec }
 
@@ -540,19 +538,19 @@ GameConfig.DAILY_QUEST_ORDER = { "RepairWindows", "DefeatMonsters", "Reach30KM" 
 GameConfig.DAILY_QUESTS = {
 	RepairWindows = {
 		Id = "RepairWindows",
-		Title = "Hàn lại cửa xe 3 lần",
+		Title = "Hàn giáp cửa xe 3 lần",
 		Target = 3,
 		RewardTickets = 40,
 	},
 	DefeatMonsters = {
 		Id = "DefeatMonsters",
-		Title = "Đánh trúng quái 5 lần",
+		Title = "Đánh trúng Quái Sương Mù 5 lần",
 		Target = 5,
 		RewardTickets = 45,
 	},
 	Reach30KM = {
 		Id = "Reach30KM",
-		Title = "Lái xe tới đèo tuyết, 30 km",
+		Title = "Đưa xe chạm mốc 30 KM Đèo Tuyết",
 		Target = 30,
 		RewardTickets = 50,
 	},
@@ -567,23 +565,23 @@ export type BadgeSpec = {
 GameConfig.BADGES = {
 	First10KM = {
 		Id = 0,
-		DisplayName = "Trạm đầu tiên",
+		DisplayName = "Trạm Xăng Đầu Tiên (10 KM)",
 	},
 	SnowPass30KM = {
 		Id = 0,
-		DisplayName = "Tới đèo tuyết",
+		DisplayName = "Vượt Đèo Bão Tuyết (30 KM)",
 	},
 	Victory80KM = {
 		Id = 0,
-		DisplayName = "Trời sáng rồi",
+		DisplayName = "Chinh Phục Tuyến Đêm (80 KM)",
 	},
 	Endless100KM = {
 		Id = 0,
-		DisplayName = "Một trăm cây số",
+		DisplayName = "Huyền Thoại Vô Tận (100 KM)",
 	},
 	NightmareVictory80KM = {
 		Id = 0,
-		DisplayName = "Qua đêm trăng máu",
+		DisplayName = "Chinh Phục Ác Mộng (80 KM)",
 	},
 } :: { [string]: BadgeSpec }
 
@@ -603,30 +601,30 @@ GameConfig.BUS_UPGRADE_ORDER = { "FuelTank", "BatteryPack", "ReinforcedHull" }
 GameConfig.BUS_UPGRADES = {
 	FuelTank = {
 		Id = "FuelTank",
-		DisplayName = "Bình xăng lớn",
+		DisplayName = "Bình Xăng Mở Rộng",
 		MaxLevel = 5,
 		BonusPerLevel = 8, -- +8 dung tích Xăng tối đa mỗi cấp (tối đa 140%)
-		UnitLabel = " xăng",
+		UnitLabel = "% Xăng tối đa",
 		Costs = { 80, 140, 220, 320, 450 },
-		Description = "Chở được nhiều xăng hơn, ít phải ghé trạm.",
+		Description = "Tăng sức chứa bình Xăng tối đa của xe khi cầm lái tại Bến.",
 	},
 	BatteryPack = {
 		Id = "BatteryPack",
-		DisplayName = "Ắc quy đôi",
+		DisplayName = "Tổ Hợp Ắc-Quy",
 		MaxLevel = 5,
 		BonusPerLevel = 8, -- +8 dung lượng Ắc-quy tối đa mỗi cấp (tối đa 140%)
-		UnitLabel = " điện",
+		UnitLabel = "% Điện tối đa",
 		Costs = { 80, 140, 220, 320, 450 },
-		Description = "Bật đèn pha được lâu hơn.",
+		Description = "Tăng dung lượng Ắc-quy tối đa giúp bật Đèn Pha bền hơn.",
 	},
 	ReinforcedHull = {
 		Id = "ReinforcedHull",
-		DisplayName = "Khung gầm hàn dày",
+		DisplayName = "Gia Cố Khung Gầm",
 		MaxLevel = 5,
 		BonusPerLevel = 25, -- +25 máu Khung Gầm mỗi cấp (tối đa 375 HP)
-		UnitLabel = " độ bền",
+		UnitLabel = " HP Khung xe",
 		Costs = { 90, 160, 250, 360, 500 },
-		Description = "Đâm phải vật cản cũng đỡ hỏng hơn.",
+		Description = "Gia cố thép gầm tăng máu Khung Xe khi bị va chạm hoặc thủng giáp.",
 	},
 } :: { [string]: BusUpgradeSpec }
 
@@ -643,25 +641,25 @@ GameConfig.QUICK_PING_ORDER = { "BoardBus", "NeedSupply", "LightsOff", "HelpMe" 
 GameConfig.QUICK_PINGS = {
 	BoardBus = {
 		Id = "BoardBus",
-		Text = "Lên xe đi",
+		Text = "Lên xe gấp!",
 		Color = Color3.fromRGB(255, 220, 95),
 		AllowWhenDowned = false,
 	},
 	NeedSupply = {
 		Id = "NeedSupply",
-		Text = "Cần xăng với ắc quy",
+		Text = "Cần Xăng / Điện!",
 		Color = Color3.fromRGB(105, 215, 255),
 		AllowWhenDowned = false,
 	},
 	LightsOff = {
 		Id = "LightsOff",
-		Text = "Tắt đèn pha đi",
+		Text = "Tắt đèn pha [F]!",
 		Color = Color3.fromRGB(255, 145, 70),
 		AllowWhenDowned = false,
 	},
 	HelpMe = {
 		Id = "HelpMe",
-		Text = "Cứu mình với",
+		Text = "Cứu mình với!",
 		Color = Color3.fromRGB(255, 85, 85),
 		AllowWhenDowned = true,
 	},
@@ -701,7 +699,6 @@ GameConfig.ACHIEVEMENT_ORDER = {
 	"FrostBreaker",
 	"GuardianAngel",
 	"MasterMechanic",
-	"FamiliarFaces",
 	"NightmareSurvivor",
 	"EndlessLegend",
 }
@@ -709,52 +706,44 @@ GameConfig.ACHIEVEMENT_ORDER = {
 GameConfig.ACHIEVEMENTS = {
 	SnowPassExplorer = {
 		Id = "SnowPassExplorer",
-		Title = "Tới được đèo tuyết",
-		Description = "Lái xe tới km 30",
+		Title = "Chinh Phục Đèo Tuyết",
+		Description = "Đưa chuyến xe chạm mốc 30 KM Đèo Bão Tuyết",
 		RewardTickets = 50,
 	},
 	FrostBreaker = {
 		Id = "FrostBreaker",
-		Title = "Tiếng còi dài",
-		Description = "Bấm còi làm vỡ băng 5 lần",
+		Title = "Thợ Săn Băng Quái",
+		Description = "Bấm Còi [H] phá giáp Băng Quái 5 lần",
 		RewardTickets = 60,
 		StatKey = "FrostBreaks",
 		Target = 5,
 	},
 	GuardianAngel = {
 		Id = "GuardianAngel",
-		Title = "Không bỏ ai lại",
-		Description = "Đỡ đồng đội dậy 5 lần",
+		Title = "Thiên Thần Hộ Mệnh",
+		Description = "Cứu đồng đội bị gục ngã 5 lần",
 		RewardTickets = 75,
 		StatKey = "TotalRevives",
 		Target = 5,
 	},
 	MasterMechanic = {
 		Id = "MasterMechanic",
-		Title = "Tay hàn quen việc",
-		Description = "Hàn cửa sổ xe 10 lần",
+		Title = "Bậc Thầy Gia Cố",
+		Description = "Hàn giáp cửa sổ xe khách 10 lần",
 		RewardTickets = 60,
 		StatKey = "TotalRepairs",
 		Target = 10,
 	},
-	FamiliarFaces = {
-		Id = "FamiliarFaces",
-		Title = "Quen mặt cả tuyến",
-		Description = "Chở 10 vị khách khác nhau",
-		RewardTickets = 100,
-		StatKey = "GuestsMet",
-		Target = 10,
-	},
 	NightmareSurvivor = {
 		Id = "NightmareSurvivor",
-		Title = "Qua đêm trăng máu",
-		Description = "Về bến trong đêm trăng máu",
+		Title = "Kẻ Sống Sót Ác Mộng",
+		Description = "Vượt mốc 80 KM ở Chế Độ Ác Mộng",
 		RewardTickets = 120,
 	},
 	EndlessLegend = {
 		Id = "EndlessLegend",
-		Title = "Chạy mãi không về",
-		Description = "Đi quá 100 km trong một chuyến",
+		Title = "Huyền Thoại Vô Tận",
+		Description = "Đạt mốc 100 KM trong Chế Độ Vô Tận",
 		RewardTickets = 100,
 	},
 } :: { [string]: AchievementSpec }
@@ -795,19 +784,19 @@ GameConfig.ROADSIDE_TRADER = {
 		{
 			ItemId = "FuelCan",
 			CostTickets = 20,
-			Label = "Can xăng",
+			Label = "Can Xăng (+35%)",
 			AccentColor = Color3.fromRGB(220, 68, 55),
 		},
 		{
 			ItemId = "BatteryCell",
 			CostTickets = 20,
-			Label = "Ắc quy",
+			Label = "Ắc-Quy (+40%)",
 			AccentColor = Color3.fromRGB(55, 180, 240),
 		},
 		{
 			ItemId = "ScrapMetal",
 			CostTickets = 18,
-			Label = "Tấm sắt",
+			Label = "Tấm Sắt (+45 Giáp)",
 			AccentColor = Color3.fromRGB(165, 175, 188),
 		},
 	} :: { TraderOfferSpec },
@@ -822,13 +811,6 @@ GameConfig.COLLAPSED_BRIDGE = {
 	LightningStrikeInterval = 4.2,
 	LightningTelegraphSeconds = 1.4,
 	LightningDamage = 18,
-}
-
--- 27. Hết xăng giữa đường: một lần mỗi chuyến có xe tải đi ngang cho xin ít xăng, lần sau thì xe nằm lại
-GameConfig.STRANDED = {
-	HelpAfterSeconds = 14,
-	HelpFuel = 22,
-	GiveUpAfterSeconds = 45,
 }
 
 return GameConfig

@@ -8,7 +8,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
-local Theme = require(Shared:WaitForChild("Theme"))
 
 local ServerFolder = script.Parent :: Instance
 local MonsterDirector = require(ServerFolder:WaitForChild("MonsterDirector"))
@@ -46,7 +45,7 @@ end
 local function createCrowbarTool(): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = "Crowbar"
-	tool.ToolTip = "Xà beng: bấm để đánh, trúng con đang choáng thì đau gấp rưỡi"
+	tool.ToolTip = "Xà Beng Thép: Nhấn để đánh Quái Sương Mù (gây 65 sát thương lên Băng Quái đang choáng)"
 	tool.CanBeDropped = false
 	tool.Grip = CFrame.new(0, -0.7, 0)
 
@@ -77,7 +76,7 @@ end
 local function createUVFlashlightTool(): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = "UVFlashlight"
-	tool.ToolTip = "Đèn cực tím: soi vào bóng đen thì nó cháy"
+	tool.ToolTip = "Đèn Pin UV: Bật để soi & thiêu đốt Bóng Đen khi đi bộ nhặt đồ ở Trạm dừng"
 	tool.CanBeDropped = false
 	-- Giữ góc Grip mặc định để mặt Front (-Z) của thấu kính & SpotLight chiếu thẳng về phía trước nhân vật
 	tool.Grip = CFrame.new(0, 0, 0.2)
@@ -121,7 +120,7 @@ end
 local function createRoadFlareTool(): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = "RoadFlare"
-	tool.ToolTip = "Pháo sáng: ném xuống đất, bóng đen không dám lại gần"
+	tool.ToolTip = "Pháo Sáng Cứu Hộ: Nhấn để ném xuống đất (cháy 18s, xua đuổi & thiêu đốt Bóng Đen)"
 	tool.CanBeDropped = false
 	tool.Grip = CFrame.new(0, -0.35, 0)
 
@@ -201,15 +200,23 @@ local function spawnGroundFlare(owner: Player, dropPos: Vector3)
 	snd.Parent = flarePart
 	snd:Play()
 
-	local bb = Theme.FloatingLabel(
-		flarePart,
-		"FlareMarkerGui",
-		string.format("%d giây", GameConfig.GEAR.FlareDuration),
-		Color3.fromRGB(255, 186, 146),
-		2.4,
-		170
-	)
-	local lbl = bb:FindFirstChildOfClass("TextLabel")
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "FlareMarkerGui"
+	bb.Size = UDim2.fromOffset(155, 32)
+	bb.StudsOffset = Vector3.new(0, 2.4, 0)
+	bb.AlwaysOnTop = false
+	bb.MaxDistance = 170
+	bb.Parent = flarePart
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.BackgroundColor3 = Color3.fromRGB(48, 16, 18)
+	lbl.BackgroundTransparency = 0.18
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextScaled = true
+	lbl.TextColor3 = Color3.fromRGB(255, 185, 145)
+	lbl.Text = string.format("PHÁO SÁNG (%ds)", GameConfig.GEAR.FlareDuration)
+	lbl.Parent = bb
 
 	table.insert(activeFlares, {
 		Part = flarePart,
@@ -220,7 +227,7 @@ local function spawnGroundFlare(owner: Player, dropPos: Vector3)
 	RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 		owner,
 		string.format(
-			"Pháo sáng cháy %d giây, bóng đen không vào được trong %d mét.",
+			"Đã ném Pháo Sáng (%ds)! Ánh lửa đỏ đang đẩy lùi Bóng Đen trong phạm vi %dm!",
 			GameConfig.GEAR.FlareDuration,
 			GameConfig.GEAR.FlareRadius
 		),
@@ -353,7 +360,7 @@ function GearManager.Init()
 				local remain = math.max(1, math.ceil(cd - (now - lastFlareThrow[player])))
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					string.format("Chờ %d giây nữa mới có pháo sáng mới.", remain),
+					string.format("Pháo Sáng đang nạp lại (%ds)...", remain),
 					Color3.fromRGB(255, 195, 105)
 				)
 				return
@@ -401,7 +408,7 @@ function GearManager.Step(dt: number)
 			table.remove(activeFlares, idx)
 		else
 			local remainSec = math.max(1, math.ceil(rec.ExpiresAt - now))
-			rec.TimerLabel.Text = string.format("%d giây", remainSec)
+			rec.TimerLabel.Text = string.format("PHÁO SÁNG (%ds)", remainSec)
 			MonsterDirector.ApplyFlareBurn(rec.Part.Position, tickDt)
 		end
 	end

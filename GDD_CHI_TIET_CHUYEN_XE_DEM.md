@@ -1,24 +1,4 @@
-# Thiết kế game: Chuyến Xe Đêm
-
-> Bản 2.0. Phần dưới đây mô tả hướng thiết kế hiện tại. Các bảng số liệu phía sau vẫn đúng về cơ chế, riêng tên hiển thị trong game đã đổi sang cách gọi đời thường, xem `src/shared/GameConfig.luau`.
-
-## 0. Hướng thiết kế bản 2.0
-
-**Cảm giác muốn có.** Một chuyến xe đò đêm có thật: đèn vàng trong khoang, người lạ ngồi cạnh kể chuyện, ngoài kính là thứ gì đó không nên nhìn lâu. Sợ vừa đủ, và ấm.
-
-**Vòng chơi.** Hỏi chuyện khách, chạy, né vật cản, ghé trạm lấy xăng và hàn kính, thả khách, đón khách mới. Một chuyến 8 phút.
-
-**Quyết định của người chơi**
-- Cho ai lên xe. Manh mối nằm trong câu trả lời, giao diện không nhắc.
-- Bật hay tắt đèn pha.
-- Trạm nào ghé, trạm nào bỏ qua. Ba ghế khách, ba ô đồ, một bình xăng đi được khoảng 25 km.
-
-**Khách.** Người thật trả vé và để lại quà. Người đã khuất đi nhờ một đoạn, không hại ai. Kẻ giả dạng ngồi yên chín giây rồi lộ mặt. Bác soát vé già đi cùng tới cuối thì người gác trạm nương tay.
-
-**Giao diện.** Màu lấy từ chiếc xe và tờ vé. Chữ Oswald cho biển hiệu và số, Source Sans cho câu văn. Khi lái chỉ thấy lộ trình, bốn vạch đồng hồ, ba ô đồ và phụ đề.
-
----
-
+# GAME DESIGN DOCUMENT (GDD v2.2): CHUYẾN XE ĐÊM XUYÊN SƯƠNG (*NIGHT BUS EXPRESS*)
 
 ## 1. Tổng Quan Dự Án
 - **Thể loại:** Sinh tồn hành trình tổ đội (*Co-op Expedition Survival*, 1–4 người chơi/chuyến).

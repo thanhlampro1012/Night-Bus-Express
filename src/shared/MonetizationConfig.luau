@@ -10,43 +10,40 @@ MonetizationConfig.DEV_FREE_TEST_IN_STUDIO = true
 MonetizationConfig.GAMEPASSES = {
 	VIP_MechanicClass = {
 		Id = 0,
-		DisplayName = "Mở nghề thợ máy",
+		DisplayName = "VIP Thợ Máy Bậc Thầy",
 		PriceRobux = 149,
-		Description = "Mở nghề thợ máy mãi mãi, hàn cửa khỏe hơn một nửa.",
+		Description = "Mở vĩnh viễn Class Thợ Máy + hàn cửa hiệu quả hơn 50%",
 	},
 	UVHeadlightPass = {
 		Id = 0,
-		DisplayName = "Đèn pha tốt, túi rộng",
+		DisplayName = "Đèn Pha UV & Cốp Rộng",
 		PriceRobux = 99,
-		Description = "Bật đèn pha đỡ tốn điện một phần tư, mang được 5 món.",
+		Description = "Giảm 25% hao ắc-quy khi bật đèn pha & cầm tối đa 5 món đồ",
 	},
 	DoubleTicketsPass = {
 		Id = 0,
-		DisplayName = "Vé gấp đôi",
+		DisplayName = "Nhân Đôi Vé Vàng (x2)",
 		PriceRobux = 199,
-		Description = "Mọi khoản vé trong chuyến đều gấp đôi.",
+		Description = "Nhận x2 Vé Vàng tại mọi cột mốc 10 KM và túi vé nhặt được",
 	},
 }
 
 MonetizationConfig.PRODUCTS = {
 	ReviveSelfOrTeam = {
 		Id = 0,
-		DisplayName = "Đỡ cả đội dậy",
-		Description = "Ai đang gục đều tỉnh lại ngay trên xe.",
+		DisplayName = "Hồi Sinh Cả Đội Ngay Trên Xe",
 		PriceRobux = 39,
 		RewardAction = "ReviveAll",
 	},
 	EmergencySupplyDrop = {
 		Id = 0,
-		DisplayName = "Xe tiếp tế",
-		Description = "Đổ đầy xăng và sạc đầy ắc quy.",
+		DisplayName = "Tiếp Tế Đầy 100% Xăng & Ắc-Quy",
 		PriceRobux = 29,
 		RewardAction = "FullFuelAndBattery",
 	},
 	TicketPack250 = {
 		Id = 0,
-		DisplayName = "Xấp 250 vé",
-		Description = "Thêm 250 vé vào sổ của bạn.",
+		DisplayName = "Gói 250 Vé Vàng",
 		PriceRobux = 99,
 		RewardAction = "Grant250Tickets",
 	},

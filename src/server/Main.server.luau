@@ -9,7 +9,6 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
-local Theme = require(Shared:WaitForChild("Theme"))
 
 local ServerFolder = script.Parent
 local WorldBuilder = require(ServerFolder:WaitForChild("WorldBuilder"))
@@ -24,7 +23,6 @@ local AnalyticsManager = require(ServerFolder:WaitForChild("AnalyticsManager"))
 local DailyQuestManager = require(ServerFolder:WaitForChild("DailyQuestManager"))
 local LeaderboardManager = require(ServerFolder:WaitForChild("LeaderboardManager"))
 local GearManager = require(ServerFolder:WaitForChild("GearManager"))
-local PassengerManager = require(ServerFolder:WaitForChild("PassengerManager"))
 
 -- 1. Khởi tạo toàn bộ RemoteEvents, Bản đồ & Hệ thống
 RemotesInit.GetFolder()
@@ -35,7 +33,6 @@ BusController.Init(nightBusModel)
 MonetizationService.Init()
 ChunkAndLootManager.Init()
 MonsterDirector.Init()
-PassengerManager.Init(nightBusModel)
 GearManager.Init()
 LobbyQueueManager.Init()
 LeaderboardManager.Init()
@@ -44,7 +41,7 @@ LeaderboardManager.Init()
 MonetizationService.RegisterRewardCallback("FullFuelAndBattery", function(_buyer: Player)
 	BusController.RefillAllFromShop()
 	RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-		"Xe tiếp tế vừa tới, xăng và điện đầy lại rồi.",
+		"Tiếp tế khẩn cấp đã nạp đầy 100% Xăng & Ắc-Quy cho chuyến xe!",
 		Color3.fromRGB(95, 235, 140)
 	)
 end)
@@ -96,7 +93,7 @@ RemotesInit.GetEvent("RecallToBusRequest").OnServerEvent:Connect(function(player
 		local remain = math.max(1, math.ceil(cd - (now - lastRecallClock[player])))
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
-			string.format("Chờ %d giây nữa mới về xe được.", remain),
+			string.format("Chức năng Về Xe Khẩn Cấp đang hồi (%ds)...", remain),
 			Color3.fromRGB(255, 195, 105)
 		)
 		return
@@ -112,7 +109,11 @@ RemotesInit.GetEvent("RecallToBusRequest").OnServerEvent:Connect(function(player
 	if dist < GameConfig.RECALL_TO_BUS.MinDistanceStuds and root.Position.Y >= GameConfig.RECALL_TO_BUS.VoidFallY then
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
-			string.format("Xe chỉ cách %d mét, chạy bộ về đi.", math.floor(dist)),
+			string.format(
+				"Bạn chỉ cách xe %dm! Hãy chạy bộ lên bậc cửa phải (chỉ dùng Về Xe khi bị bỏ xa > %dm).",
+				math.floor(dist),
+				GameConfig.RECALL_TO_BUS.MinDistanceStuds
+			),
 			Color3.fromRGB(130, 225, 255)
 		)
 		return
@@ -122,7 +123,7 @@ RemotesInit.GetEvent("RecallToBusRequest").OnServerEvent:Connect(function(player
 	teleportSinglePlayerToBus(player, busPos)
 	RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 		player,
-		"Bạn đã về lại trên xe.",
+		"Đã đưa bạn trở về an toàn trên khoang Xe Khách!",
 		Color3.fromRGB(95, 245, 145)
 	)
 end)
@@ -183,8 +184,27 @@ RemotesInit.GetEvent("QuickPingRequest").OnServerEvent:Connect(function(player: 
 		if existing then
 			existing:Destroy()
 		end
-		local bb = Theme.FloatingLabel(root, "QuickPingBillboard", spec.Text, Theme.COLOR.Sign, 4.6, 180)
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "QuickPingBillboard"
+		bb.Size = UDim2.fromOffset(190, 42)
+		bb.StudsOffset = Vector3.new(0, 4.6, 0)
 		bb.AlwaysOnTop = true
+		bb.MaxDistance = 180
+		bb.Parent = root
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+		lbl.BackgroundTransparency = 0.14
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextScaled = true
+		lbl.TextColor3 = spec.Color
+		lbl.Text = spec.Text
+		lbl.Parent = bb
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = lbl
 
 		task.delay(4.0, function()
 			if bb.Parent then
@@ -194,7 +214,7 @@ RemotesInit.GetEvent("QuickPingRequest").OnServerEvent:Connect(function(player: 
 	end
 
 	RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-		string.format("%s: %s", player.DisplayName, spec.Text),
+		string.format("[PING] %s: %s", player.DisplayName, spec.Text),
 		spec.Color
 	)
 end)
@@ -205,7 +225,7 @@ MonetizationService.RegisterRewardCallback("ReviveAll", function(_buyer: Player)
 	local busPos = if snap then snap.BusPosition else Vector3.new(0, 3.2, 6)
 	DownedReviveManager.TeleportAllToBusOrDepot(busPos, true)
 	RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-		"Cả đội đã tỉnh lại trên xe.",
+		"Cả đội đã được hồi sinh 100% máu ngay trong khoang Xe Khách!",
 		Color3.fromRGB(95, 240, 145)
 	)
 end)
@@ -240,7 +260,7 @@ local function refreshFriendBonusesForAll(notifyPlayer: Player?)
 							RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 								targetPlr,
 								string.format(
-									"Đi cùng %d người bạn, vé được thêm %d%%.",
+									"THƯỞNG BẠN BÈ: Đang chơi cùng %d người bạn (+%d%% Vé Vàng mọi mốc)!",
 									countSnap,
 									pct
 								),
@@ -372,19 +392,19 @@ local function buildMvpSummaryLine(): string
 
 	local parts: { string } = {}
 	if topHunterScore > 0 then
-		table.insert(parts, string.format("%s đánh đuổi quái %d lần", topHunterName, topHunterScore))
+		table.insert(parts, string.format("Diệt Quái: %s (%d)", topHunterName, topHunterScore))
 	end
 	if topRepairScore > 0 then
-		table.insert(parts, string.format("%s hàn xe %d lần", topRepairName, topRepairScore))
+		table.insert(parts, string.format("Hàn Cửa: %s (%d)", topRepairName, topRepairScore))
 	end
 	if topMedicScore > 0 then
-		table.insert(parts, string.format("%s đỡ đồng đội dậy %d lần", topMedicName, topMedicScore))
+		table.insert(parts, string.format("Cứu Hộ: %s (%d)", topMedicName, topMedicScore))
 	end
 
 	if #parts == 0 then
-		return ""
+		return "MVP Chuyến Xe: Toàn đội đã đồng hành xuyên màn sương đêm!"
 	end
-	return table.concat(parts, ", ") .. "."
+	return "MVP: " .. table.concat(parts, "  |  ")
 end
 
 local function buildBusStateSignature(snap: { [string]: any }): string
@@ -410,13 +430,12 @@ local function buildBusStateSignature(snap: { [string]: any }): string
 		tonumber(snap.TrunkCount) or 0,
 		tonumber(snap.RunElapsedSeconds) or 0,
 		if snap.GameEnded then 1 else 0
-	) .. PassengerManager.GetSignature()
+	)
 end
 
 local function broadcastExpeditionSummary(isVictory: boolean, title: string, reason: string, distanceKm: number)
 	local summaryRemote = RemotesInit.GetEvent("ExpeditionSummaryUpdate")
 	local mvpLine = buildMvpSummaryLine()
-	local guestSummary = PassengerManager.GetRunSummary()
 	local summaryRunSec = if victory80KmElapsedSec > 0 and isVictory
 		then victory80KmElapsedSec
 		else math.floor(runElapsedSeconds + 0.5)
@@ -433,8 +452,6 @@ local function broadcastExpeditionSummary(isVictory: boolean, title: string, rea
 			Title = title,
 			Reason = reason,
 			MvpLine = mvpLine,
-			GuestNames = guestSummary.Names,
-			GuestFares = guestSummary.Fares,
 			DistanceKm = distanceKm,
 			TargetKm = GameConfig.TARGET_DISTANCE_KM,
 			BestDistanceKm = bestKm,
@@ -459,7 +476,6 @@ local function scheduleNewExpedition()
 		GearManager.ResetFlares()
 		BusController.ResetForNewExpedition()
 		ChunkAndLootManager.ResetAll()
-		PassengerManager.ResetAll()
 		DataManager.ResetRunStateForAll()
 
 		lastAwardedMilestone = 0
@@ -485,7 +501,10 @@ local function scheduleNewExpedition()
 			Close = true,
 		})
 		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-			"Chuyến mới đang chờ ở bến.",
+			string.format(
+				"[%s] CHUYẾN XE ĐÊM MỚI ĐÃ SẴN SÀNG TẠI BẾN (0.0 KM)! Lên xe để xuất phát!",
+				GameConfig.CURRENT_UPDATE.Title
+			),
 			Color3.fromRGB(115, 235, 255)
 		)
 	end)
@@ -519,7 +538,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 						teleportSinglePlayerToBus(plr, busPos)
 						RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 							plr,
-							"Bạn bị rơi xuống vực, đã đưa bạn về xe.",
+							"Hệ thống chống kẹt đã đưa bạn trở lại khoang Xe Khách!",
 							Color3.fromRGB(115, 235, 255)
 						)
 					end
@@ -538,8 +557,6 @@ RunService.Heartbeat:Connect(function(dt: number)
 		end
 	end
 	snap.RunElapsedSeconds = math.floor(runElapsedSeconds)
-	PassengerManager.Step(dt, snap)
-	snap.Guests = PassengerManager.GetRiderList()
 
 	-- Thưởng cột mốc mỗi 10 KM (mở rộng không giới hạn khi bật Chế Độ Vô Tận Endless)
 	local milestone = math.floor(snap.DistanceKm / GameConfig.STATION_INTERVAL_KM)
@@ -565,10 +582,10 @@ RunService.Heartbeat:Connect(function(dt: number)
 		end
 		local runMult = DataManager.GetRunTicketMultiplier()
 		local displayMilestoneTickets = math.floor(bonusTickets * runMult + 0.5)
-		local nightmareTag = if BusController.IsNightmareMode() then ", đã tính thêm đêm trăng máu" else ""
+		local nightmareTag = if BusController.IsNightmareMode() then " (x1.5 Ác Mộng!)" else ""
 		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 			string.format(
-				"Qua mốc %d km, mỗi người được %d vé%s.",
+				"ĐÃ TỚI CỘT MỐC %d KM! Cả đội nhận +%d Vé Vàng%s! Ghé trạm bên phải để nhặt Xăng & Sắt!",
 				milestoneKm,
 				displayMilestoneTickets,
 				nightmareTag
@@ -607,15 +624,15 @@ RunService.Heartbeat:Connect(function(dt: number)
 		local displayVictoryTickets = math.floor(150 * runMult + 0.5)
 		local displayCargoTickets = math.floor(cargoBonus * runMult + 0.5)
 		local cargoText = if displayCargoTickets > 0
-			then string.format(" và %d vé tiền hàng gửi", displayCargoTickets)
+			then string.format(" + %d Vé Hợp Đồng Hàng Hóa!", displayCargoTickets)
 			else ""
-		local nightmareSuffix = if nightmareOn then ", giữa đêm trăng máu" else ""
+		local nightmareSuffix = if nightmareOn then " [ÁC MỘNG +50% VÉ]" else ""
 		local timeStr = string.format("%02d:%02d", math.floor(victory80KmElapsedSec / 60), victory80KmElapsedSec % 60)
 
 		if endlessOn then
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 				string.format(
-					"Qua 80 km trong %s%s. Được %d vé%s. Xe vẫn đi tiếp.",
+					"CHINH PHỤC 80.0 KM TRONG %s%s! (+%d Vé Vàng%s) — CHẾ ĐỘ VÔ TẬN ĐANG TIẾP TỤC!",
 					timeStr,
 					nightmareSuffix,
 					displayVictoryTickets,
@@ -625,15 +642,28 @@ RunService.Heartbeat:Connect(function(dt: number)
 			)
 		else
 			BusController.SetGameEnded(true)
-			PassengerManager.DeliverAllAtEnd()
 			broadcastExpeditionSummary(
 				true,
-				"Trời sáng rồi",
-				"Xe qua trạm thu phí lúc bình minh" .. nightmareSuffix .. ".",
+				if nightmareOn
+					then "CHIẾN THẮNG ÁC MỘNG! ĐÃ VƯỢT 80.0 KM"
+					else "CHIẾN THẮNG! ĐÃ VƯỢT 80.0 KM SƯƠNG MÙ",
+				string.format(
+					"Cập Bến Thu Phí An Toàn trong %s!%s%s",
+					timeStr,
+					cargoText,
+					nightmareSuffix
+				),
 				GameConfig.TARGET_DISTANCE_KM
 			)
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				string.format("Về tới nơi sau %s. Được %d vé%s.", timeStr, displayVictoryTickets, cargoText),
+				string.format(
+					"CHIẾN THẮNG (%s)%s! Chuyến xe đã vượt qua 80 KM an toàn! (+%d Vé Vàng%s) | Chuyến mới sau %ds...",
+					timeStr,
+					nightmareSuffix,
+					displayVictoryTickets,
+					cargoText,
+					GameConfig.INTERMISSION_SECONDS
+				),
 				Color3.fromRGB(90, 245, 135)
 			)
 			scheduleNewExpedition()
@@ -650,12 +680,16 @@ RunService.Heartbeat:Connect(function(dt: number)
 		end
 		broadcastExpeditionSummary(
 			false,
-			"Xe không đi tiếp được",
-			"Khung xe gãy giữa đường.",
+			"CHUYẾN XE ĐÃ VỠ NÁT",
+			"Khung gầm xe khách đã bị phá hủy hoàn toàn giữa màn sương mù.",
 			snap.DistanceKm
 		)
 		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-			string.format("Xe nằm lại ở km %d.", math.floor(snap.DistanceKm)),
+			string.format(
+				"CHUYẾN XE ĐÃ VỠ NÁT GIỮA SƯƠNG MÙ (%.1f KM)! Khởi hành lại sau %ds...",
+				snap.DistanceKm,
+				GameConfig.INTERMISSION_SECONDS
+			),
 			Color3.fromRGB(255, 75, 75)
 		)
 		scheduleNewExpedition()
@@ -674,12 +708,16 @@ RunService.Heartbeat:Connect(function(dt: number)
 				end
 				broadcastExpeditionSummary(
 					false,
-					"Không còn ai cầm lái",
-					"Cả đội đều bị đánh gục.",
+					"TOÀN ĐỘI ĐÃ GỤC NGÃ",
+					"Không còn hành khách nào đủ sức tiếp tục chuyến xe đêm.",
 					snap.DistanceKm
 				)
 				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-					string.format("Cả đội gục ở km %d.", math.floor(snap.DistanceKm)),
+					string.format(
+						"TOÀN ĐỘI ĐÃ GỤC NGÃ TẠI %.1f KM! Hồi phục về Bến Xuất Phát sau %ds...",
+						snap.DistanceKm,
+						GameConfig.INTERMISSION_SECONDS
+					),
 					Color3.fromRGB(255, 75, 75)
 				)
 				scheduleNewExpedition()
@@ -687,27 +725,6 @@ RunService.Heartbeat:Connect(function(dt: number)
 		else
 			teamWipeTimer = 0
 		end
-	end
-
-	-- Điều kiện Thất Bại 3: hết xăng, đã dùng lượt xin xăng mà vẫn không còn can nào
-	if
-		not snap.GameEnded
-		and not BusController.HasTruckHelpLeft()
-		and BusController.GetStrandedSeconds() >= GameConfig.STRANDED.GiveUpAfterSeconds
-	then
-		BusController.SetGameEnded(true)
-		for _, plr in ipairs(Players:GetPlayers()) do
-			DataManager.UpdateBestDistance(plr, snap.DistanceKm)
-			LeaderboardManager.RecordPlayerBest(plr, snap.DistanceKm)
-			DataManager.SavePlayer(plr)
-		end
-		broadcastExpeditionSummary(
-			false,
-			"Hết xăng giữa đường",
-			"Đèn xe tắt dần. Lần sau ghé trạm sớm hơn nhé.",
-			snap.DistanceKm
-		)
-		scheduleNewExpedition()
 	end
 
 	hudSyncTimer += dt
@@ -737,4 +754,4 @@ RunService.Heartbeat:Connect(function(dt: number)
 	end
 end)
 
-print("[NightBusExpress v2.0] Server san sang.")
+print("[NightBusExpress - Server v1.1 - Tuyen Deo Bao Tuyet] Khoi tao thanh cong! San sang len duong 80 KM.")

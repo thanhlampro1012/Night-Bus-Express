@@ -8,7 +8,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
-local Theme = require(Shared:WaitForChild("Theme"))
 
 local ServerFolder = script.Parent :: Instance
 local BusController = require(ServerFolder:WaitForChild("BusController"))
@@ -82,20 +81,27 @@ local function updateHpDisplay(m: ActiveMonster)
 	local cfg = GameConfig.MONSTERS[m.TypeId]
 	local isStunned = os.clock() < m.StunnedUntil
 	if isStunned then
-		m.HpLabel.Text = cfg.DisplayName .. " đang choáng"
-		m.HpLabel.TextColor3 = Theme.COLOR.Frost
+		m.HpLabel.Text = string.format(
+			"[CHOÁNG BĂNG] %s [%d/%d]",
+			cfg.DisplayName,
+			math.max(0, math.ceil(m.Health)),
+			m.MaxHealth
+		)
+		m.HpLabel.TextColor3 = Color3.fromRGB(130, 240, 255)
 	elseif m.Phase2Triggered then
-		m.HpLabel.Text = cfg.DisplayName .. " nổi giận"
-		m.HpLabel.TextColor3 = Theme.COLOR.Danger
+		m.HpLabel.Text = string.format(
+			"[CUỒNG NỘ] %s [%d/%d]",
+			cfg.DisplayName,
+			math.max(0, math.ceil(m.Health)),
+			m.MaxHealth
+		)
+		m.HpLabel.TextColor3 = Color3.fromRGB(255, 85, 85)
 	else
-		m.HpLabel.Text = cfg.DisplayName
-		m.HpLabel.TextColor3 = if cfg.IsBoss then Theme.COLOR.Sign else Theme.COLOR.Bone
-	end
-	local gui = m.HpLabel.Parent
-	local track = if gui then gui:FindFirstChild("HpTrack") else nil
-	local fill = if track then track:FindFirstChild("HpFill") else nil
-	if fill and fill:IsA("Frame") then
-		fill.Size = UDim2.fromScale(math.clamp(m.Health / math.max(1, m.MaxHealth), 0, 1), 1)
+		m.HpLabel.Text = string.format("%s [%d/%d]", cfg.DisplayName, math.max(0, math.ceil(m.Health)), m.MaxHealth)
+		m.HpLabel.TextColor3 = if cfg.IsBoss
+			then Color3.fromRGB(255, 225, 90)
+			elseif cfg.StunnedByHorn then Color3.fromRGB(165, 235, 255)
+			else Color3.fromRGB(255, 165, 165)
 	end
 end
 
@@ -304,35 +310,18 @@ local function buildMonsterModel(typeId: string, spawnPos: Vector3): (Model, Par
 	hpGui.Parent = body
 
 	local hpLbl = Instance.new("TextLabel")
-	hpLbl.Size = UDim2.new(1, 0, 0, 22)
-	hpLbl.BackgroundTransparency = 1
-	hpLbl.Font = Theme.FONT.BodyBold
-	hpLbl.TextSize = if cfg.IsBoss then 20 else 16
-	hpLbl.TextColor3 = Theme.COLOR.Bone
-	hpLbl.TextStrokeColor3 = Theme.COLOR.Ink
-	hpLbl.TextStrokeTransparency = 0.3
+	hpLbl.Size = UDim2.fromScale(1, 1)
+	hpLbl.BackgroundColor3 = if cfg.IsBoss then Color3.fromRGB(115, 20, 95) else Color3.fromRGB(28, 18, 22)
+	hpLbl.BackgroundTransparency = 0.22
+	hpLbl.Font = Enum.Font.GothamBold
+	hpLbl.TextScaled = true
+	hpLbl.TextColor3 = if cfg.IsBoss then Color3.fromRGB(255, 225, 90) else Color3.fromRGB(255, 165, 165)
 	hpLbl.Text = cfg.DisplayName
 	hpLbl.Parent = hpGui
 
-	local hpTrack = Instance.new("Frame")
-	hpTrack.Name = "HpTrack"
-	hpTrack.AnchorPoint = Vector2.new(0.5, 0)
-	hpTrack.Position = UDim2.new(0.5, 0, 0, 25)
-	hpTrack.Size = UDim2.new(0, if cfg.IsBoss then 160 else 72, 0, 4)
-	hpTrack.BackgroundColor3 = Theme.COLOR.Ink
-	hpTrack.BackgroundTransparency = 0.3
-	hpTrack.BorderSizePixel = 0
-	hpTrack.Parent = hpGui
-	local hpFill = Instance.new("Frame")
-	hpFill.Name = "HpFill"
-	hpFill.Size = UDim2.fromScale(1, 1)
-	hpFill.BackgroundColor3 = Theme.COLOR.Coach
-	hpFill.BorderSizePixel = 0
-	hpFill.Parent = hpTrack
-
 	local hitPrompt = Instance.new("ProximityPrompt")
-	hitPrompt.ActionText = "Đánh"
-	hitPrompt.ObjectText = cfg.DisplayName
+	hitPrompt.ActionText = "Đánh Trả " .. cfg.DisplayName
+	hitPrompt.ObjectText = "Thực Thể Sương Mù"
 	hitPrompt.HoldDuration = 0.15
 	hitPrompt.MaxActivationDistance = if cfg.IsBoss then 14 else 10
 	hitPrompt.RequiresLineOfSight = false
@@ -347,7 +336,7 @@ local function getScaledMonsterMaxHealth(typeId: string, baseMaxHealth: number):
 	if typeId == "FogBrute" then
 		mult = difficulty.FogBruteHealthMultiplier
 	elseif typeId == "TollBoss" then
-		mult = difficulty.TollBossHealthMultiplier * BusController.GetTollBossMercy()
+		mult = difficulty.TollBossHealthMultiplier
 	elseif typeId == "FrostWraith" then
 		mult = difficulty.FrostWraithHealthMultiplier
 	end
@@ -480,7 +469,7 @@ local function handleBusHornBlast(busPos: Vector3, honker: Player): boolean
 		DailyQuestManager.IncrementAchievementStat(honker, "FrostBreaks", affectedCount)
 		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 			string.format(
-				"Tiếng còi làm vỡ lớp băng, %d con đang choáng.",
+				"SÓNG ÂM CÒI XE PHÁ VỠ GIÁP BĂNG! %d Băng Quái bị choáng & đẩy lùi!",
 				affectedCount
 			),
 			Color3.fromRGB(120, 240, 255)
@@ -570,10 +559,6 @@ function MonsterDirector.ApplyCrowbarHit(attacker: Player, origin: Vector3, look
 		then GameConfig.GEAR.CrowbarStunnedDamage
 		else GameConfig.GEAR.CrowbarDamage
 	bestTarget.Health -= dmg
-	-- Trúng đòn thì khựng lại một nhịp, người cầm xà beng giành được thế chủ động
-	if bestTarget.TypeId ~= "TollBoss" then
-		bestTarget.LastAttackClock = now
-	end
 	flashMonsterHit(bestTarget)
 	updateHpDisplay(bestTarget)
 	DailyQuestManager.AddQuestProgress(attacker, "DefeatMonsters", 1)
@@ -699,7 +684,7 @@ function MonsterDirector.Step(dt: number, providedSnap: { [string]: any }?)
 			)
 			registerMonster("GlassCrawler", ambushPos)
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				"Hầm tối mà không có đèn. Có thứ gì vừa rơi từ trần xuống, bật đèn pha lên.",
+				"HẦM TỐI KHÔNG CÓ ĐÈN! Kẻ Bám Kính vừa lao ra từ trần hầm — Bật đèn pha [F] ngay!",
 				Color3.fromRGB(255, 115, 85)
 			)
 		end
@@ -717,7 +702,7 @@ function MonsterDirector.Step(dt: number, providedSnap: { [string]: any }?)
 		registerMonster("TollBoss", bossPos)
 		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 			string.format(
-				"Có người đứng giữa cổng thu phí ở km %d. Đèn trạm tắt đã lâu mà ông ta vẫn chưa về.",
+				"CẢNH BÁO CUỐI CÙNG: THỰC THỂ TRẠM THU PHÍ ĐANG CHẮN TRƯỚC CỔNG %d KM! Giữ vững giáp xe và vượt qua!",
 				bossLabelKm
 			),
 			Color3.fromRGB(255, 195, 55)
@@ -730,14 +715,9 @@ function MonsterDirector.Step(dt: number, providedSnap: { [string]: any }?)
 		local difficulty = GameConfig.GetDifficultyProfile(#Players:GetPlayers())
 		spawnAccumulator += dt
 		local baseInterval = math.max(3.8, 9.5 - distanceKm * 0.07)
-		local spawnInterval: number = if isNightmare
+		local spawnInterval = if isNightmare
 			then math.max(2.9, baseInterval * GameConfig.NIGHTMARE_MODE.SpawnIntervalMultiplier)
 			else baseInterval
-		-- Đỗ dưới đèn trạm thì chúng ngại lại gần, đủ thời gian nhặt đồ và nghe khách kể chuyện
-		local fromStation = math.abs(((busPos.Z - 75) + 500) % 1000 - 500)
-		if (tonumber(snap.Speed) or 0) < 4 and fromStation < 45 then
-			spawnInterval *= GameConfig.STATION_LIGHT_SPAWN_SLOWDOWN
-		end
 		local maxMonsters = if isNightmare
 			then math.min(15, difficulty.MaxActiveMonsters + GameConfig.NIGHTMARE_MODE.ExtraMaxMonsters)
 			else difficulty.MaxActiveMonsters
@@ -752,7 +732,7 @@ function MonsterDirector.Step(dt: number, providedSnap: { [string]: any }?)
 
 			if typeId == "FogBrute" then
 				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-					"Đèn pha vừa đánh thức một con to. Tắt đèn đi, nó sẽ mất dấu.",
+					"CẢNH BÁO: Ánh đèn pha vừa đánh thức Dị Vật Khổng Lồ! Tắt đèn (F) để cắt đuôi!",
 					Color3.fromRGB(255, 80, 70)
 				)
 			elseif typeId == "FrostWraith" then
@@ -760,7 +740,7 @@ function MonsterDirector.Step(dt: number, providedSnap: { [string]: any }?)
 				if (alertNow - lastFrostAlertClock) >= 12 then
 					lastFrostAlertClock = alertNow
 					RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-						"Băng quái bám theo, xe đang chậm lại. Bấm còi, băng trên người nó sẽ vỡ.",
+						"CẢNH BÁO ĐÈO TUYẾT: Băng Quái xuất hiện làm chậm xe! Bấm Còi Xe [H] để phá lớp băng làm choáng!",
 						Color3.fromRGB(130, 235, 255)
 					)
 				end
@@ -811,7 +791,7 @@ function MonsterDirector.Step(dt: number, providedSnap: { [string]: any }?)
 			updateHpDisplay(m)
 			RemotesInit.GetEvent("ClientFeedbackFX"):FireAllClients("BusImpact", 0.95)
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				"Người gác trạm nổi giận và gọi thêm hai bóng đen. Bật đèn pha lên.",
+				"GIAI ĐOẠN 2: THỰC THỂ TRẠM THU PHÍ NỔI ĐIÊN! Tăng tốc & triệu hồi 2 Bóng Đen — Bật đèn pha [F]!",
 				Color3.fromRGB(255, 85, 75)
 			)
 			-- Triệu hồi tối đa 2 ShadowWalker nếu tổng số quái chưa vượt trần Mobile

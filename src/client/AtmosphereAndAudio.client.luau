@@ -14,7 +14,6 @@ local playerGui = localPlayer:WaitForChild("PlayerGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
-local Theme = require(Shared:WaitForChild("Theme"))
 
 local fxGui = Instance.new("ScreenGui")
 fxGui.Name = "BusAtmosphereFX"
@@ -73,26 +72,20 @@ crackedEdgeStroke.Transparency = 1
 crackedEdgeStroke.Parent = crackedOverlay
 
 -- Phản hồi đánh trúng Quái (HitMarker tâm màn hình) & xung sóng âm Còi Xe (tạo 1 lần)
-local hitMarker = Instance.new("Frame")
-hitMarker.Name = "MeleeHitMarker"
-hitMarker.AnchorPoint = Vector2.new(0.5, 0.5)
-hitMarker.Position = UDim2.fromScale(0.5, 0.5)
-hitMarker.Size = UDim2.fromOffset(34, 34)
-hitMarker.BackgroundTransparency = 1
-hitMarker.Active = false
-hitMarker.Visible = false
-hitMarker.Parent = fxGui
-for _, angle in ipairs({ 45, 135, 225, 315 }) do
-	local spoke = Instance.new("Frame")
-	spoke.AnchorPoint = Vector2.new(0.5, 0.5)
-	local dir = Vector2.new(math.cos(math.rad(angle)), math.sin(math.rad(angle)))
-	spoke.Position = UDim2.new(0.5, dir.X * 12, 0.5, dir.Y * 12)
-	spoke.Size = UDim2.fromOffset(11, 3)
-	spoke.Rotation = angle
-	spoke.BorderSizePixel = 0
-	spoke.BackgroundColor3 = Theme.COLOR.Bone
-	spoke.Parent = hitMarker
-end
+local hitMarkerLabel = Instance.new("TextLabel")
+hitMarkerLabel.Name = "MeleeHitMarker"
+hitMarkerLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+hitMarkerLabel.Position = UDim2.fromScale(0.5, 0.5)
+hitMarkerLabel.Size = UDim2.fromOffset(36, 36)
+hitMarkerLabel.BackgroundTransparency = 1
+hitMarkerLabel.Font = Enum.Font.GothamBlack
+hitMarkerLabel.TextSize = 24
+hitMarkerLabel.TextColor3 = Color3.fromRGB(255, 230, 120)
+hitMarkerLabel.TextStrokeTransparency = 0.25
+hitMarkerLabel.TextTransparency = 1
+hitMarkerLabel.Text = "✕"
+hitMarkerLabel.Active = false
+hitMarkerLabel.Parent = fxGui
 
 local hornPulseOverlay = Instance.new("Frame")
 hornPulseOverlay.Name = "HornBlastPulse"
@@ -325,18 +318,18 @@ end
 local function applyBaseAtmosphereLighting()
 	if inDarkTunnelMode then
 		Lighting.ClockTime = 0.5
-		Lighting.Brightness = 0.5
-		Lighting.Ambient = Color3.fromRGB(34, 32, 36)
+		Lighting.Brightness = 0.24
+		Lighting.Ambient = Color3.fromRGB(14, 16, 22)
 		Lighting.OutdoorAmbient = if nightmareModeActive
 			then Color3.fromRGB(26, 14, 18)
-			else Color3.fromRGB(34, 32, 36)
+			else Color3.fromRGB(16, 18, 24)
 		Lighting.FogColor = if nightmareModeActive
 			then Color3.fromRGB(34, 16, 20)
-			else Color3.fromRGB(30, 28, 30)
-		Lighting.FogEnd = 210
+			else Color3.fromRGB(18, 20, 26)
+		Lighting.FogEnd = 165
 		local atmos = Lighting:FindFirstChildOfClass("Atmosphere")
 		if atmos then
-			atmos.Density = 0.44
+			atmos.Density = 0.56
 			atmos.Color = if nightmareModeActive then Color3.fromRGB(52, 22, 28) else Color3.fromRGB(24, 26, 34)
 			atmos.Decay = Color3.fromRGB(14, 16, 22)
 		end
@@ -347,23 +340,23 @@ local function applyBaseAtmosphereLighting()
 		return
 	end
 
-	local baseBrightness = if nightmareModeActive then 1.2 else 1.5
-	local baseAmbient = if nightmareModeActive then Color3.fromRGB(78, 50, 52) else Color3.fromRGB(66, 72, 92)
-	local baseOutdoor = if nightmareModeActive then Color3.fromRGB(108, 58, 62) else Color3.fromRGB(82, 92, 122)
-	local baseFogColor = if nightmareModeActive then Color3.fromRGB(88, 40, 44) else Color3.fromRGB(58, 68, 92)
-	local baseFogEnd = if nightmareModeActive then 340 else 420
-	local baseAtmosDensity = if nightmareModeActive then 0.36 else 0.32
-	local baseAtmosColor = if nightmareModeActive then Color3.fromRGB(128, 62, 66) else Color3.fromRGB(92, 106, 140)
-	local baseAtmosDecay = if nightmareModeActive then Color3.fromRGB(70, 30, 34) else Color3.fromRGB(44, 50, 74)
-	local baseTint = if nightmareModeActive then Color3.fromRGB(255, 220, 216) else Color3.fromRGB(244, 244, 255)
+	local baseBrightness = if nightmareModeActive then 0.52 else 0.60
+	local baseAmbient = Color3.fromRGB(26, 31, 42)
+	local baseOutdoor = if nightmareModeActive then Color3.fromRGB(48, 24, 30) else Color3.fromRGB(32, 38, 50)
+	local baseFogColor = if nightmareModeActive then Color3.fromRGB(58, 26, 32) else Color3.fromRGB(36, 42, 54)
+	local baseFogEnd = if nightmareModeActive then 205 else 240
+	local baseAtmosDensity = if nightmareModeActive then 0.50 else 0.44
+	local baseAtmosColor = if nightmareModeActive then Color3.fromRGB(78, 34, 42) else Color3.fromRGB(48, 55, 70)
+	local baseAtmosDecay = if nightmareModeActive then Color3.fromRGB(42, 18, 24) else Color3.fromRGB(25, 30, 40)
+	local baseTint = if nightmareModeActive then Color3.fromRGB(255, 212, 212) else Color3.fromRGB(230, 238, 255)
 
 	local d = dawnProgress
 	Lighting.ClockTime = 0.5 + d * 5.65
-	Lighting.Brightness = baseBrightness + d * (2.4 - baseBrightness)
-	Lighting.Ambient = baseAmbient:Lerp(Color3.fromRGB(132, 112, 104), d)
-	Lighting.OutdoorAmbient = baseOutdoor:Lerp(Color3.fromRGB(176, 146, 126), d)
+	Lighting.Brightness = baseBrightness + d * (1.65 - baseBrightness)
+	Lighting.Ambient = baseAmbient:Lerp(Color3.fromRGB(98, 82, 74), d)
+	Lighting.OutdoorAmbient = baseOutdoor:Lerp(Color3.fromRGB(152, 118, 96), d)
 	Lighting.FogColor = baseFogColor:Lerp(Color3.fromRGB(218, 168, 126), d)
-	Lighting.FogEnd = baseFogEnd + d * (620 - baseFogEnd)
+	Lighting.FogEnd = baseFogEnd + d * (360 - baseFogEnd)
 
 	local atmos = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmos then
@@ -743,8 +736,8 @@ RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [s
 	end
 	local dashLbl = cachedDashLabel
 	if dashLbl and dashLbl.Parent then
-		dashLbl.Text = string.format("%d km/giờ, xăng %d", math.floor(currentBusSpeed), math.floor(fuel))
-		dashLbl.TextColor3 = if lowResourceAlert then Theme.COLOR.Danger else Theme.COLOR.Sign
+		dashLbl.Text = string.format("%d KM/H | F:%d%% | B:%d%%", math.floor(currentBusSpeed), math.floor(fuel), math.floor(battery))
+		dashLbl.TextColor3 = if lowResourceAlert then Color3.fromRGB(255, 115, 95) else Color3.fromRGB(115, 250, 205)
 	end
 end)
 
@@ -896,9 +889,9 @@ RunService.RenderStepped:Connect(function(dt: number)
 
 	if t < hitMarkerEndClock then
 		local remain = (hitMarkerEndClock - t) / 0.18
-		hitMarker.Visible = remain > 0
+		hitMarkerLabel.TextTransparency = 1 - math.clamp(remain, 0, 1)
 	else
-		hitMarker.Visible = false
+		hitMarkerLabel.TextTransparency = 1
 	end
 
 	if t < hornPulseEndClock then

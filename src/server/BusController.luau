@@ -87,7 +87,7 @@ local function checkHighwayObstacleCollision(busX: number, busZ: number): (boole
 			local nameAttr = item:GetAttribute("ObstacleName")
 			local obsName = if typeof(nameAttr) == "string" and #nameAttr > 0
 				then nameAttr
-				else "vật cản trên đường"
+				else "CHƯỚNG NGẠI VẬT TRÊN ĐƯỜNG"
 			local slowAttr = tonumber(item:GetAttribute("ObstacleSlowFactor"))
 			local slowFactor = if slowAttr and slowAttr > 0 and slowAttr < 1 then slowAttr else 0.35
 			table.remove(activeRoadObstacles, idx)
@@ -105,11 +105,6 @@ local lastMedkitUse: { [Player]: number } = {}
 local lastEndlessToggle: { [Player]: number } = {}
 local lastCargoToggle: { [Player]: number } = {}
 local lastNightmareToggle: { [Player]: number } = {}
-local onBumpCallbacks: { () -> () } = {}
-local guestBatteryMultiplier = 1.0
-local tollBossMercy = 1.0
-local strandedSeconds = 0
-local truckHelpUsed = false
 local onEmergencyHornCallbacks: { (Vector3, Player) -> boolean } = {}
 local trunkItems: { string } = {}
 local endlessModeEnabled = false
@@ -209,7 +204,7 @@ local function spawnBridgeLightningStrike(busModel: Model, targetX: number, targ
 			RemotesInit.GetEvent("ClientFeedbackFX"):FireAllClients("LightningHit", 1.0)
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 				string.format(
-					"Sét đánh trúng xe, khung xe mất %d. Thấy cột sáng xanh thì đổi làn ngay.",
+					"XE BỊ SÉT ĐÁNH TRÊN CẦU! (-%d Khung Xe) — Đánh lái A/D né cột sáng xanh!",
 					dmg
 				),
 				Color3.fromRGB(160, 210, 255)
@@ -255,7 +250,7 @@ local function canPlayerToggleExpeditionMode(player: Player): boolean
 		if activeDriver and activeDriver ~= player then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				string.format("%s đang cầm lái, chỉ tài xế mới đổi được chế độ chuyến.", activeDriver.DisplayName),
+				string.format("Chỉ Tài Xế đang cầm lái (%s) mới có quyền đổi chế độ chuyến xe!", activeDriver.DisplayName),
 				Color3.fromRGB(255, 195, 90)
 			)
 			return false
@@ -273,8 +268,8 @@ local function updateBrakeLightVisuals(busModel: Model, isBraking: boolean)
 	for _, lampName in ipairs({ "TailLightLeft", "TailLightRight" }) do
 		local lamp = busModel:FindFirstChild(lampName)
 		if lamp and lamp:IsA("BasePart") then
-			lamp.Material = Enum.Material.Neon
-			lamp.Color = if isBraking then Color3.fromRGB(255, 56, 44) else Color3.fromRGB(150, 26, 24)
+			lamp.Material = if isBraking then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			lamp.Color = if isBraking then Color3.fromRGB(255, 48, 42) else Color3.fromRGB(130, 28, 28)
 		end
 	end
 end
@@ -302,24 +297,24 @@ local function updateTrunkVisuals(busModel: Model)
 	local count = #trunkItems
 	local topItemId = if count > 0 then trunkItems[count] else nil
 	local topItemSpec = if topItemId then GameConfig.LOOT_ITEMS[topItemId] else nil
-	local topLabel = if topItemSpec then topItemSpec.DisplayName else "trống"
+	local topLabel = if topItemSpec then topItemSpec.DisplayName else "Trống"
 
 	local gui = trunk:FindFirstChild("TrunkStatusGui")
 	local lbl = if gui then gui:FindFirstChild("TrunkLabel") else nil
 	if lbl and lbl:IsA("TextLabel") then
-		lbl.Text = string.format("Kho xe %d/%d", count, maxCap)
+		lbl.Text = string.format("KHO CHUNG: %d/%d", count, maxCap)
 	end
 
 	local storePrompt = trunk:FindFirstChild("StoreTrunkPrompt") :: ProximityPrompt?
 	if storePrompt then
-		storePrompt.ObjectText = string.format("Kho xe, đang có %d/%d món", count, maxCap)
+		storePrompt.ObjectText = string.format("Kho Đồ Chung (%d/%d)", count, maxCap)
 	end
 
 	local takePrompt = trunk:FindFirstChild("TakeTrunkPrompt") :: ProximityPrompt?
 	if takePrompt then
 		takePrompt.ObjectText = if count > 0
-			then string.format("%s, trong kho %d/%d", topLabel, count, maxCap)
-			else "Kho xe đang trống"
+			then string.format("Lấy: %s (%d/%d)", topLabel, count, maxCap)
+			else "Kho Đồ Chung (Trống)"
 	end
 end
 
@@ -348,27 +343,6 @@ end
 
 function BusController.RegisterHornBlastCallback(callback: (Vector3, Player) -> boolean)
 	table.insert(onEmergencyHornCallbacks, callback)
-end
-
--- Khách trên xe phản ứng mỗi khi xe đâm vào vật cản
-function BusController.RegisterBumpCallback(callback: () -> ())
-	table.insert(onBumpCallbacks, callback)
-end
-
-function BusController.SetGuestBatteryMultiplier(mult: number)
-	guestBatteryMultiplier = math.clamp(mult, 1.0, 3.0)
-end
-
-function BusController.SetTollBossMercy(mult: number)
-	tollBossMercy = math.clamp(mult, 0.3, 1.0)
-end
-
-function BusController.GetTollBossMercy(): number
-	return tollBossMercy
-end
-
-function BusController.GetStrandedSeconds(): number
-	return strandedSeconds
 end
 
 function BusController.ApplyFrostChill(durationSec: number, speedCapRatio: number)
@@ -510,7 +484,7 @@ local function applyBusSkinForDriver(player: Player)
 		local skinSpec = GameConfig.BUS_SKINS[skinId]
 		if skinSpec then
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				string.format("%s cầm lái chiếc %s.", player.DisplayName, skinSpec.DisplayName),
+				string.format("Tài xế %s đã áp dụng sơn xe: %s!", player.DisplayName, skinSpec.DisplayName),
 				Color3.fromRGB(255, 220, 110)
 			)
 		end
@@ -558,7 +532,7 @@ local function applyBusUpgradesForDriver(player: Player)
 	if upgradedAny then
 		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 			string.format(
-				"Xe của %s đã lắp đồ độ: bình xăng %d, ắc quy %d, khung %d.",
+				"GARAGE TÀI XẾ %s ĐÃ KÍCH HOẠT! (Xăng %d%% | Điện %d%% | Khung %d HP)",
 				player.DisplayName,
 				math.floor(state.MaxFuel),
 				math.floor(state.MaxBattery),
@@ -649,10 +623,6 @@ function BusController.ResetForNewExpedition()
 	cargoContractEnabled = false
 	nightmareModeEnabled = false
 	appliedHullVisualLevel = 0
-	guestBatteryMultiplier = 1.0
-	tollBossMercy = 1.0
-	strandedSeconds = 0
-	truckHelpUsed = false
 	DataManager.SetRunTicketMultiplier(1.0)
 
 	updateHeadlightVisuals(busModel, true)
@@ -675,7 +645,7 @@ function BusController.ResetForNewExpedition()
 				winPart.CanCollide = true
 				local prompt = winPart:FindFirstChild("RepairWindowPrompt") :: ProximityPrompt?
 				if prompt then
-					prompt.ObjectText = "Tấm chắn còn 100%"
+					prompt.ObjectText = winPart.Name .. " (100%)"
 				end
 			end
 		end
@@ -766,7 +736,7 @@ function BusController.Init(busModel: Model)
 					playChassisSound(state.BusModel, "RepairSound")
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
-						"Đổ thêm " .. tostring(fuelAmt) .. "% xăng.",
+						"Đã đổ thêm +" .. tostring(fuelAmt) .. "% Xăng cho xe!",
 						Color3.fromRGB(95, 235, 130)
 					)
 					return
@@ -780,7 +750,7 @@ function BusController.Init(busModel: Model)
 					playChassisSound(state.BusModel, "SwitchSound")
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
-						"Thay bình ắc quy, thêm " .. tostring(batAmt) .. "% điện.",
+						"Đã nạp thêm +" .. tostring(batAmt) .. "% Ắc-Quy!",
 						Color3.fromRGB(95, 210, 255)
 					)
 					return
@@ -790,7 +760,7 @@ function BusController.Init(busModel: Model)
 			if (not needFuel) and (not needBattery) then
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					"Xăng và điện đều đầy rồi.",
+					"Bình Xăng và Ắc-Quy đều đang đầy 100%, chưa cần nạp thêm!",
 					Color3.fromRGB(115, 230, 255)
 				)
 				return
@@ -798,7 +768,7 @@ function BusController.Init(busModel: Model)
 
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Trong túi chưa có can xăng hay ắc quy. Trạm nào cũng có, nằm dọc mép hiên.",
+				"Bạn cần cầm Can Xăng (khi thiếu xăng) hoặc Pin Ắc-Quy (khi thiếu điện) để nạp!",
 				Color3.fromRGB(255, 185, 75)
 			)
 		end)
@@ -824,7 +794,7 @@ function BusController.Init(busModel: Model)
 						if currentArmor >= GameConfig.BUS.MaxWindowArmor then
 							RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 								player,
-								"Tấm chắn này còn nguyên.",
+								winPart.Name .. " đã đạt 100% Giáp, chưa cần hàn thêm!",
 								Color3.fromRGB(115, 230, 255)
 							)
 							return
@@ -833,7 +803,7 @@ function BusController.Init(busModel: Model)
 						if not ok then
 							RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 								player,
-								"Cần một tấm sắt để hàn lại chỗ này.",
+								"Cần có Tấm Sắt Hàn Cửa trong túi để gia cố!",
 								Color3.fromRGB(255, 185, 75)
 							)
 							return
@@ -847,7 +817,7 @@ function BusController.Init(busModel: Model)
 						winPart:SetAttribute("ArmorHealth", newArmor)
 						winPart.Transparency = if newArmor >= 70 then 0 elseif newArmor > 0 then 0.30 else 0.85
 						winPart.CanCollide = newArmor > 0
-						prompt.ObjectText = "Tấm chắn còn " .. tostring(newArmor) .. "%"
+						prompt.ObjectText = winPart.Name .. " (" .. tostring(newArmor) .. "%)"
 						playChassisSound(state.BusModel, "RepairSound")
 						local repairSparks = winPart:FindFirstChild("RepairSparks")
 						if repairSparks and repairSparks:IsA("ParticleEmitter") then
@@ -884,7 +854,7 @@ function BusController.Init(busModel: Model)
 				if #profile.CarriedItems == 0 then
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
-						"Túi đang trống, chưa có gì để cất.",
+						"Túi đồ của bạn đang trống, chưa có vật phẩm để cất vào Kho Chung!",
 						Color3.fromRGB(255, 185, 75)
 					)
 					return
@@ -892,7 +862,7 @@ function BusController.Init(busModel: Model)
 				if #trunkItems >= GameConfig.BUS_TRUNK.MaxItems then
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
-						string.format("Kho xe đầy rồi, %d/%d món.", #trunkItems, GameConfig.BUS_TRUNK.MaxItems),
+						string.format("Kho Đồ Chung đã đầy (%d/%d món)!", #trunkItems, GameConfig.BUS_TRUNK.MaxItems),
 						Color3.fromRGB(255, 130, 80)
 					)
 					return
@@ -913,7 +883,7 @@ function BusController.Init(busModel: Model)
 				local displayName = if itemSpec then itemSpec.DisplayName else itemId
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					string.format("Cất %s vào kho xe, %d/%d món.", displayName, #trunkItems, GameConfig.BUS_TRUNK.MaxItems),
+					string.format("Đã cất %s vào Kho Chung (%d/%d)!", displayName, #trunkItems, GameConfig.BUS_TRUNK.MaxItems),
 					Color3.fromRGB(125, 225, 255)
 				)
 			end)
@@ -937,7 +907,7 @@ function BusController.Init(busModel: Model)
 				if #trunkItems == 0 then
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
-						"Kho xe đang trống.",
+						"Kho Đồ Chung hiện đang trống!",
 						Color3.fromRGB(255, 185, 75)
 					)
 					return
@@ -946,7 +916,7 @@ function BusController.Init(busModel: Model)
 				if #profile.CarriedItems >= maxSlots then
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
-						"Túi đầy rồi, chỉ mang được " .. tostring(maxSlots) .. " món.",
+						"Túi đồ đã đầy (" .. tostring(maxSlots) .. " món), không thể lấy thêm từ Kho Chung!",
 						Color3.fromRGB(255, 130, 80)
 					)
 					return
@@ -965,7 +935,7 @@ function BusController.Init(busModel: Model)
 				local displayName = if itemSpec then itemSpec.DisplayName else itemId
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 					player,
-					string.format("Lấy %s ra khỏi kho xe.", displayName),
+					string.format("Đã lấy %s từ Kho Chung!", displayName),
 					Color3.fromRGB(100, 240, 150)
 				)
 			end)
@@ -992,7 +962,7 @@ function BusController.Init(busModel: Model)
 		if state.DistanceKm > GameConfig.SAFE_CLASS_SWITCH_KM then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Chế độ này chỉ chọn được lúc xe còn ở bến.",
+				"Chỉ có thể bật/tắt Chế Độ Vô Tận khi xe ở Bến Xuất Phát (<= 1.5 KM)!",
 				Color3.fromRGB(255, 185, 75)
 			)
 			return
@@ -1005,12 +975,12 @@ function BusController.Init(busModel: Model)
 		WorldBuilder.UpdateRouteSignMode(state.BusModel, nightmareModeEnabled, endlessModeEnabled)
 		if endlessModeEnabled then
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				player.DisplayName .. " chọn chạy không điểm dừng. Qua 80 km xe vẫn đi tiếp.",
+				player.DisplayName .. " ĐÃ BẬT CHẾ ĐỘ VÔ TẬN (ENDLESS 80+ KM)! Vượt 80 KM xe vẫn chạy tiếp để lập kỷ lục!",
 				Color3.fromRGB(255, 175, 70)
 			)
 		else
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				player.DisplayName .. " đổi lại chuyến thường, về bến ở 80 km.",
+				player.DisplayName .. " đã chuyển về Chế Độ Tiêu Chuẩn (Về đích tại 80.0 KM).",
 				Color3.fromRGB(130, 225, 255)
 			)
 		end
@@ -1067,7 +1037,7 @@ function BusController.Init(busModel: Model)
 			else
 				state.CurrentSpeed = state.CurrentSpeed * 0.35
 				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-					player.DisplayName .. " bấm còi gọi mọi người lên xe.",
+					player.DisplayName .. " bấm còi gọi cả đội lên xe gấp!",
 					Color3.fromRGB(255, 220, 95)
 				)
 			end
@@ -1094,7 +1064,7 @@ function BusController.Init(busModel: Model)
 		if state.DistanceKm > GameConfig.SAFE_CLASS_SWITCH_KM then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Hàng gửi chỉ nhận hoặc trả được lúc xe còn ở bến.",
+				"Chỉ có thể nhận/hủy Hợp Đồng Hàng Hóa khi xe ở Bến Xuất Phát (<= 1.5 KM)!",
 				Color3.fromRGB(255, 185, 75)
 			)
 			return
@@ -1108,7 +1078,7 @@ function BusController.Init(busModel: Model)
 		if cargoContractEnabled then
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 				string.format(
-					"%s nhận chở thêm kiện hàng. Tới 80 km được trả %d vé, xe nặng nên tốn xăng hơn.",
+					"%s ĐÃ NHẬN HỢP ĐỒNG HÀNG HÓA ĐẶC BIỆT! Giao tới 80 KM thưởng +%d Vé Vàng (+12%% hao xăng)!",
 					player.DisplayName,
 					GameConfig.CARGO_CONTRACT.BonusTicketsAt80KM
 				),
@@ -1116,7 +1086,7 @@ function BusController.Init(busModel: Model)
 			)
 		else
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				player.DisplayName .. " đã trả kiện hàng lại bến.",
+				player.DisplayName .. " đã dỡ kiện hàng đặc biệt khỏi mui xe.",
 				Color3.fromRGB(165, 195, 225)
 			)
 		end
@@ -1142,7 +1112,7 @@ function BusController.Init(busModel: Model)
 		if state.DistanceKm > GameConfig.SAFE_CLASS_SWITCH_KM then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Đêm trăng máu chỉ chọn được lúc xe còn ở bến.",
+				"Chỉ có thể bật/tắt Chế Độ Ác Mộng khi xe ở Bến Xuất Phát (<= 1.5 KM)!",
 				Color3.fromRGB(255, 185, 75)
 			)
 			return
@@ -1158,12 +1128,13 @@ function BusController.Init(busModel: Model)
 		WorldBuilder.UpdateRouteSignMode(state.BusModel, nightmareModeEnabled, endlessModeEnabled)
 		if nightmareModeEnabled then
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				player.DisplayName .. " chọn đêm trăng máu. Quái dữ hơn, bù lại vé được thêm một nửa.",
+				player.DisplayName
+					.. " ĐÃ BẬT CHẾ ĐỘ ÁC MỘNG (+50% VÉ VÀNG)! Quái +35% Máu/Sát thương & sương mù huyết nguyệt!",
 				Color3.fromRGB(255, 82, 82)
 			)
 		else
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				player.DisplayName .. " đổi lại đêm thường.",
+				player.DisplayName .. " đã chuyển về Độ Khó Tiêu Chuẩn.",
 				Color3.fromRGB(130, 225, 255)
 			)
 		end
@@ -1209,7 +1180,7 @@ function BusController.Init(busModel: Model)
 		if not isDowned and hum.Health >= hum.MaxHealth then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Bạn đang khỏe, để dành hộp cứu thương đi.",
+				"Máu của bạn đang đầy 100%, chưa cần dùng Hộp Cứu Thương!",
 				Color3.fromRGB(255, 210, 95)
 			)
 			return
@@ -1224,60 +1195,11 @@ function BusController.Init(busModel: Model)
 			end
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
-				"Băng bó xong, đỡ đau hơn rồi.",
+				"Đã băng bó hồi phục +" .. tostring(healAmt) .. " HP!",
 				Color3.fromRGB(95, 235, 130)
 			)
 		end
 	end)
-end
-
--- Xe hết xăng mà trong túi và kho xe cũng không còn can nào: đợi xe tải đi ngang, hết lượt thì chuyến dừng
-local function teamHasFuelCan(): boolean
-	if table.find(trunkItems, "FuelCan") then
-		return true
-	end
-	for _, plr in ipairs(Players:GetPlayers()) do
-		local prof = DataManager.GetProfile(plr)
-		if prof and table.find(prof.CarriedItems, "FuelCan") then
-			return true
-		end
-	end
-	return false
-end
-
-local function updateStranded(dt: number)
-	if not state then
-		return
-	end
-	if state.Fuel > 0 or math.abs(state.CurrentSpeed) > 1 or teamHasFuelCan() then
-		strandedSeconds = 0
-		return
-	end
-	strandedSeconds += dt
-	if not truckHelpUsed and strandedSeconds >= GameConfig.STRANDED.HelpAfterSeconds then
-		truckHelpUsed = true
-		strandedSeconds = 0
-		state.Fuel = math.min(state.MaxFuel, GameConfig.STRANDED.HelpFuel)
-		playChassisSound(state.BusModel, "RepairSound")
-		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-			"Có xe tải đi ngang cho xin ít xăng. Tới trạm kế nhớ kiếm thêm.",
-			Color3.fromRGB(142, 201, 126)
-		)
-	end
-end
-
-function BusController.HasTruckHelpLeft(): boolean
-	return not truckHelpUsed
-end
-
--- Khách để quà lại trong kho xe. Trả về false nếu kho đã đầy.
-function BusController.AddTrunkGift(itemId: string): boolean
-	if not state or GameConfig.LOOT_ITEMS[itemId] == nil or #trunkItems >= GameConfig.BUS_TRUNK.MaxItems then
-		return false
-	end
-	table.insert(trunkItems, itemId)
-	updateTrunkVisuals(state.BusModel)
-	return true
 end
 
 function BusController.Step(dt: number)
@@ -1334,7 +1256,7 @@ function BusController.Step(dt: number)
 			driverAfkWarned = true
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				driverPlayer,
-				"Bạn còn đó không? 15 giây nữa ghế lái sẽ nhường cho người khác.",
+				"CẢNH BÁO AFK: Nhấn ga/lái trong 15 giây tới hoặc hệ thống sẽ nhường Ghế Lái cho đồng đội!",
 				Color3.fromRGB(255, 175, 75)
 			)
 		elseif driverIdleSeconds >= GameConfig.DRIVER_AFK.KickSeconds then
@@ -1359,7 +1281,7 @@ function BusController.Step(dt: number)
 			throttle = 0
 			steer = 0
 			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				string.format("%s ngồi yên hơn %d giây nên ghế lái đã trống. Ai lái thay đi.", kickedDriver.DisplayName, GameConfig.DRIVER_AFK.KickSeconds),
+				string.format("Tài xế %s đã AFK quá %ds — Ghế Lái đã trống cho đồng đội cầm lái!", kickedDriver.DisplayName, GameConfig.DRIVER_AFK.KickSeconds),
 				Color3.fromRGB(255, 195, 85)
 			)
 		end
@@ -1462,7 +1384,7 @@ function BusController.Step(dt: number)
 		local nightmareBatMult = if nightmareModeEnabled then GameConfig.NIGHTMARE_MODE.BatteryDrainMultiplier else 1.0
 		state.Battery = math.max(
 			0,
-			state.Battery - GameConfig.BUS.BatteryDrainLightsOn * uvPassSave * nightmareBatMult * guestBatteryMultiplier * dt
+			state.Battery - GameConfig.BUS.BatteryDrainLightsOn * uvPassSave * nightmareBatMult * dt
 		)
 		if state.Battery <= 0 then
 			state.HeadlightsOn = false
@@ -1475,8 +1397,6 @@ function BusController.Step(dt: number)
 		end
 		state.Battery = math.clamp(state.Battery - netDrain * dt, 0, state.MaxBattery)
 	end
-
-	updateStranded(dt)
 
 	state.CurrentZ -= state.CurrentSpeed * dt
 	if state.CurrentZ > 12 then
@@ -1528,12 +1448,9 @@ function BusController.Step(dt: number)
 				state.ChassisHealth = math.max(0, state.ChassisHealth - obsDamage)
 				playChassisSound(busModel, "CrashSound")
 				RemotesInit.GetEvent("ClientFeedbackFX"):FireAllClients("BusImpact", 1.0)
-				for _, onBump in ipairs(onBumpCallbacks) do
-					onBump()
-				end
 				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 					string.format(
-						"Xe đâm phải %s, khung xe mất %d.",
+						"VA CHẠM %s! (-%d Khung Xe) — Hãy bật đèn pha & đánh lái A/D để né!",
 						obsName,
 						math.floor(obsDamage)
 					),
@@ -1587,7 +1504,7 @@ function BusController.ApplyMonsterAttackToBus(damage: number): boolean
 			chosenWin.CanCollide = nextHp > 0
 			local prompt = chosenWin:FindFirstChild("RepairWindowPrompt") :: ProximityPrompt?
 			if prompt then
-				prompt.ObjectText = "Tấm chắn còn " .. tostring(math.floor(nextHp)) .. "%"
+				prompt.ObjectText = chosenWin.Name .. " (" .. tostring(math.floor(nextHp)) .. "%)"
 			end
 			RemotesInit.GetEvent("ClientFeedbackFX"):FireAllClients("BusImpact", 0.45)
 			return false

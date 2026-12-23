@@ -26,7 +26,6 @@ local REMOTE_NAMES = {
 	"ToggleCargoContractRequest", -- Client -> Server: Bật/tắt Hợp Đồng Hàng Hóa Đặc Biệt (+100 Vé tại 80 KM)
 	"ToggleNightmareModeRequest", -- Client -> Server: Bật/tắt Chế Độ Độ Khó Ác Mộng (+50% Vé Vàng) tại Bến
 	"UpdateClientSettingsRequest", -- Client -> Server: Lưu bền vững cài đặt Đồ Họa Nhẹ & Âm Thanh Môi Trường
-	"PassengerTalk", -- Server -> Client: Câu nói của khách đi đêm, hiện thành phụ đề
 	"RecallToBusRequest", -- Client -> Server: Đưa hành khách bị bỏ lại xa (> 90 studs) trở về khoang Xe Khách an toàn
 }
 
