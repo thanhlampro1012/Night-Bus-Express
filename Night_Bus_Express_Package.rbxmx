@@ -11029,6 +11029,80 @@ rainEmitter.LightEmission = 0.15
 rainEmitter.LightInfluence = 0.6
 rainEmitter.Parent = rainPart
 
+local bgmGroup = Instance.new("SoundGroup")
+bgmGroup.Name = "NBE_BGM"
+bgmGroup.Parent = SoundService
+
+local ambientBgmSound = Instance.new("Sound")
+ambientBgmSound.Name = "NightBusAmbientBgm"
+ambientBgmSound.SoundId = GameConfig.SOUNDS.EngineLoop
+ambientBgmSound.Looped = true
+ambientBgmSound.Volume = 0.09
+ambientBgmSound.PlaybackSpeed = 0.45
+ambientBgmSound.SoundGroup = bgmGroup
+ambientBgmSound.Parent = SoundService
+
+local bgmEq = Instance.new("EqualizerSoundEffect")
+bgmEq.LowGain = 4
+bgmEq.MidGain = -4
+bgmEq.HighGain = -12
+bgmEq.Parent = ambientBgmSound
+
+if localPlayer:GetAttribute("BgmVolumeScale") == nil then
+	localPlayer:SetAttribute("BgmVolumeScale", 0.7)
+end
+if localPlayer:GetAttribute("SfxVolumeScale") == nil then
+	localPlayer:SetAttribute("SfxVolumeScale", 1.0)
+end
+if localPlayer:GetAttribute("ReduceMotion") == nil then
+	localPlayer:SetAttribute("ReduceMotion", false)
+end
+
+local function getBgmScale(): number
+	local v = localPlayer:GetAttribute("BgmVolumeScale")
+	return if typeof(v) == "number" then math.clamp(v, 0, 1) else 0.7
+end
+
+local function getSfxScale(): number
+	local v = localPlayer:GetAttribute("SfxVolumeScale")
+	return if typeof(v) == "number" then math.clamp(v, 0, 1) else 1.0
+end
+
+local bgmVolumeScale = getBgmScale()
+local sfxVolumeScale = getSfxScale()
+local reduceMotionEnabled = localPlayer:GetAttribute("ReduceMotion") == true
+bgmGroup.Volume = bgmVolumeScale
+
+local function syncAmbientBgm()
+	local muted = localPlayer:GetAttribute("AmbientAudioMuted") == true
+	if muted or bgmVolumeScale <= 0 then
+		bgmGroup.Volume = 0
+		if ambientBgmSound.IsPlaying then
+			ambientBgmSound:Pause()
+		end
+	else
+		bgmGroup.Volume = bgmVolumeScale
+		ambientBgmSound.Volume = 0.09
+		if not ambientBgmSound.IsPlaying then
+			pcall(function()
+				ambientBgmSound:Play()
+			end)
+		end
+	end
+end
+
+localPlayer:GetAttributeChangedSignal("BgmVolumeScale"):Connect(function()
+	bgmVolumeScale = getBgmScale()
+	syncAmbientBgm()
+end)
+localPlayer:GetAttributeChangedSignal("SfxVolumeScale"):Connect(function()
+	sfxVolumeScale = getSfxScale()
+end)
+localPlayer:GetAttributeChangedSignal("ReduceMotion"):Connect(function()
+	reduceMotionEnabled = localPlayer:GetAttribute("ReduceMotion") == true
+end)
+syncAmbientBgm()
+
 -- Tiếng sấm rền xa dùng âm thanh chuẩn trong GameConfig + Reverb & Equalizer trầm
 local thunderSound = Instance.new("Sound")
 thunderSound.Name = "DistantThunderSound"
@@ -11383,9 +11457,9 @@ local function triggerLightningFlash(sessionToken: number)
 
 	-- Độ trễ ánh sáng -> âm thanh tạo cảm giác tiếng sấm rền từ xa
 	task.delay(0.35 + math.random() * 0.4, function()
-		if stormSessionToken == sessionToken and not ambientAudioMuted then
+		if stormSessionToken == sessionToken and not ambientAudioMuted and sfxVolumeScale > 0 then
 			thunderSound.PlaybackSpeed = 0.34 + math.random() * 0.1
-			thunderSound.Volume = 0.55 + math.random() * 0.15
+			thunderSound.Volume = (0.55 + math.random() * 0.15) * sfxVolumeScale
 			thunderSound:Play()
 		end
 	end)
@@ -11502,6 +11576,7 @@ end)
 
 localPlayer:GetAttributeChangedSignal("AmbientAudioMuted"):Connect(function()
 	ambientAudioMuted = localPlayer:GetAttribute("AmbientAudioMuted") == true
+	syncAmbientBgm()
 	if ambientAudioMuted then
 		if snowWindSound.IsPlaying then
 			snowWindSound:Stop()
@@ -11583,9 +11658,9 @@ task.spawn(function()
 			monsterProximityRatio = math.clamp((38 - closestDist) / 28, 0, 1)
 			local pulseInterval = 1.65 - monsterProximityRatio * 0.85
 			local now = os.clock()
-			if (not ambientAudioMuted) and (now - lastTensionPulseClock) >= pulseInterval then
+			if (not ambientAudioMuted) and sfxVolumeScale > 0 and (now - lastTensionPulseClock) >= pulseInterval then
 				lastTensionPulseClock = now
-				tensionSound.Volume = 0.14 + monsterProximityRatio * 0.24
+				tensionSound.Volume = (0.14 + monsterProximityRatio * 0.24) * sfxVolumeScale
 				tensionSound.PlaybackSpeed = 0.68 + monsterProximityRatio * 0.22
 				tensionSound:Play()
 			end
@@ -11663,9 +11738,9 @@ RemotesInit.GetEvent("ClientFeedbackFX").OnClientEvent:Connect(function(fxType: 
 		hornPulseEndClock = now + 0.26
 		shakeEndClock = math.max(shakeEndClock, now + 0.34)
 		shakeIntensity = math.max(shakeIntensity, 0.55 * power)
-		if not ambientAudioMuted then
+		if not ambientAudioMuted and sfxVolumeScale > 0 then
 			thunderSound.PlaybackSpeed = 0.72
-			thunderSound.Volume = 0.85
+			thunderSound.Volume = 0.85 * sfxVolumeScale
 			thunderSound:Play()
 		end
 	end
@@ -11707,8 +11782,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 
 	-- Điều chỉnh âm lượng gió Đèo Bão Tuyết mượt mà độc lập FPS (0 Instance.new trong RenderStepped)
-	local targetWindVol = if (not currentGameEnded) and (not ambientAudioMuted) and inSnowPassMode
-		then (if rainActive then 0.22 else 0.10)
+	local targetWindVol = if (not currentGameEnded) and (not ambientAudioMuted) and sfxVolumeScale > 0 and inSnowPassMode
+		then (if rainActive then 0.22 else 0.10) * sfxVolumeScale
 		else 0
 	if targetWindVol > 0.01 then
 		if not snowWindSound.IsPlaying then
@@ -11799,11 +11874,11 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 
 	local shakeVec = Vector3.zero
-	if t < shakeEndClock then
+	if (not reduceMotionEnabled) and t < shakeEndClock then
 		local decay = math.clamp((shakeEndClock - t) / 0.25, 0, 1)
 		local amp = shakeIntensity * decay
 		shakeVec = Vector3.new(math.sin(t * 78) * amp, math.cos(t * 92) * amp, 0)
-	else
+	elseif t >= shakeEndClock then
 		shakeIntensity = 0
 	end
 
@@ -11811,7 +11886,9 @@ RunService.RenderStepped:Connect(function(dt: number)
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	local cam = Workspace.CurrentCamera
 	if hum then
-		if (not lowGraphicsEnabled) and hum.Sit and currentBusSpeed > 12 then
+		if reduceMotionEnabled then
+			hum.CameraOffset = Vector3.zero
+		elseif (not lowGraphicsEnabled) and hum.Sit and currentBusSpeed > 12 then
 			local vibeMult = if graphicsQuality >= 3 then 1.25 else 1.0
 			local intensity = math.clamp(currentBusSpeed / 65, 0.2, 1) * 0.045 * vibeMult
 			hum.CameraOffset = Vector3.new(math.sin(t * 27) * intensity, math.cos(t * 34) * intensity, 0) + shakeVec
@@ -11823,7 +11900,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 	if cam then
 		local targetFov = 70
-		if (not lowGraphicsEnabled) and (not currentGameEnded) and hum and hum.Sit then
+		if (not reduceMotionEnabled) and (not lowGraphicsEnabled) and (not currentGameEnded) and hum and hum.Sit then
 			local speedRatio = math.clamp(currentBusSpeed / GameConfig.BUS.MaxSpeed, 0, 1)
 			local maxBoost = if graphicsQuality >= 3 then 10 else 6
 			local impactDip = if t < shakeEndClock then (-2.2 * shakeIntensity) else 0
@@ -11845,6 +11922,7 @@ end)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -11855,6 +11933,8 @@ local playerGui = localPlayer:WaitForChild("PlayerGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
+local HudLayout = require(script.Parent:WaitForChild("HudLayout"))
+local WaypointController = require(script.Parent:WaitForChild("WaypointController"))
 
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "NightBusHUD"
@@ -11918,7 +11998,7 @@ stroke.Parent = topBar
 
 local kmLabel = Instance.new("TextLabel")
 kmLabel.Position = UDim2.fromOffset(12, 4)
-kmLabel.Size = UDim2.new(1, -46, 0, 22)
+kmLabel.Size = UDim2.new(1, -76, 0, 22)
 kmLabel.BackgroundTransparency = 1
 kmLabel.Font = Enum.Font.GothamBold
 kmLabel.TextSize = 15
@@ -11944,6 +12024,19 @@ btnGuide.TextColor3 = Color3.fromRGB(255, 235, 145)
 btnGuide.Text = "?"
 btnGuide.Parent = topBar
 addCorner(btnGuide, 6)
+
+local btnSettings = Instance.new("TextButton")
+btnSettings.Name = "SettingsButton"
+btnSettings.AnchorPoint = Vector2.new(1, 0)
+btnSettings.Position = UDim2.new(1, -36, 0, 4)
+btnSettings.Size = UDim2.fromOffset(24, 22)
+btnSettings.BackgroundColor3 = Color3.fromRGB(51, 65, 85)
+btnSettings.Font = Enum.Font.GothamBold
+btnSettings.TextSize = 13
+btnSettings.TextColor3 = Color3.fromRGB(226, 232, 240)
+btnSettings.Text = "⚙"
+btnSettings.Parent = topBar
+addCorner(btnSettings, 6)
 
 local routeTrack = Instance.new("Frame")
 routeTrack.Name = "RouteProgressTrack"
@@ -12511,8 +12604,65 @@ for _, clsId in ipairs({ "Driver", "Scout", "Medic", "Mechanic" }) do
 	classButtons[clsId] = btn
 end
 
+local function makeBusSkinViewport(parent: Instance, skin: GameConfig.BusSkinSpec): (ViewportFrame, Model)
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "Preview3D_" .. skin.Id
+	vp.Size = UDim2.fromOffset(52, 44)
+	vp.Position = UDim2.fromOffset(0, 2)
+	vp.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+	vp.Ambient = Color3.fromRGB(220, 224, 238)
+	vp.LightColor = Color3.fromRGB(255, 252, 240)
+	vp.LightDirection = Vector3.new(-1, -1.2, -0.8)
+	vp.BorderSizePixel = 0
+	vp.Parent = parent
+	addCorner(vp, 8)
+	local vpStroke = Instance.new("UIStroke")
+	vpStroke.Color = skin.AccentColor
+	vpStroke.Thickness = 1.4
+	vpStroke.Parent = vp
+
+	local wm = Instance.new("WorldModel")
+	wm.Parent = vp
+	local model = Instance.new("Model")
+	model.Name = "BusPreview"
+
+	local function addPart(name: string, size: Vector3, col: Color3, mat: Enum.Material, offset: CFrame): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = col
+		p.Material = mat
+		p.Anchored = true
+		p.CanCollide = false
+		p.CFrame = offset
+		p.Parent = model
+		return p
+	end
+
+	local body = addPart("Body", Vector3.new(1.1, 0.72, 2.3), skin.SideWallColor, skin.Material, CFrame.new(0, 0.1, 0))
+	addPart("Stripe", Vector3.new(1.14, 0.18, 2.34), skin.AccentColor, Enum.Material.SmoothPlastic, CFrame.new(0, -0.05, 0))
+	addPart("Roof", Vector3.new(1.06, 0.14, 2.22), skin.RoofColor, Enum.Material.SmoothPlastic, CFrame.new(0, 0.50, 0))
+	addPart("Windshield", Vector3.new(0.96, 0.34, 0.08), Color3.fromRGB(125, 211, 252), Enum.Material.Glass, CFrame.new(0, 0.24, -1.14))
+	addPart("HeadlightL", Vector3.new(0.20, 0.14, 0.08), Color3.fromRGB(254, 240, 138), Enum.Material.Neon, CFrame.new(-0.34, -0.08, -1.16))
+	addPart("HeadlightR", Vector3.new(0.20, 0.14, 0.08), Color3.fromRGB(254, 240, 138), Enum.Material.Neon, CFrame.new(0.34, -0.08, -1.16))
+	addPart("WheelFL", Vector3.new(0.18, 0.38, 0.38), Color3.fromRGB(20, 22, 28), Enum.Material.SmoothPlastic, CFrame.new(-0.56, -0.28, -0.72))
+	addPart("WheelFR", Vector3.new(0.18, 0.38, 0.38), Color3.fromRGB(20, 22, 28), Enum.Material.SmoothPlastic, CFrame.new(0.56, -0.28, -0.72))
+	addPart("WheelRL", Vector3.new(0.18, 0.38, 0.38), Color3.fromRGB(20, 22, 28), Enum.Material.SmoothPlastic, CFrame.new(-0.56, -0.28, 0.72))
+	addPart("WheelRR", Vector3.new(0.18, 0.38, 0.38), Color3.fromRGB(20, 22, 28), Enum.Material.SmoothPlastic, CFrame.new(0.56, -0.28, 0.72))
+	model.PrimaryPart = body
+	model.Parent = wm
+
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 42
+	cam.CFrame = CFrame.lookAt(Vector3.new(2.3, 1.05, -2.5), Vector3.new(0, 0.05, 0))
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	return vp, model
+end
+
 addSectionHeader("2. SƠN XE KHÁCH (ÁP DỤNG KHI CẦM LÁI TẠI BẾN <= 1.5 KM)")
 local skinButtons: { [string]: TextButton } = {}
+local skinPreviewModels: { Model } = {}
 for _, skinId in ipairs(GameConfig.BUS_SKIN_ORDER) do
 	local skin = GameConfig.BUS_SKINS[skinId]
 	if skin then
@@ -12524,13 +12674,29 @@ for _, skinId in ipairs(GameConfig.BUS_SKIN_ORDER) do
 			then Color3.fromRGB(132, 34, 62)
 			elseif skin.CostTickets == 0 then Color3.fromRGB(42, 138, 86)
 			else Color3.fromRGB(145, 92, 38)
-		local btn = addModalRow(
-			string.format("Sơn xe: %s (%s) - %s", skin.DisplayName, priceTag, skin.Description),
-			rowColor,
-			function()
-				RemotesInit.GetEvent("SelectBusSkinRequest"):FireServer(skinId)
-			end
-		)
+		local row = Instance.new("Frame")
+		row.Name = "SkinRow_" .. skinId
+		row.Size = UDim2.new(1, -8, 0, 48)
+		row.BackgroundTransparency = 1
+		row.Parent = scrollList
+		local _vp, busModel = makeBusSkinViewport(row, skin)
+		table.insert(skinPreviewModels, busModel)
+
+		local btn = Instance.new("TextButton")
+		btn.Position = UDim2.fromOffset(58, 2)
+		btn.Size = UDim2.new(1, -58, 0, 44)
+		btn.BackgroundColor3 = rowColor
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 11
+		btn.TextWrapped = true
+		btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		btn.Text = string.format("Sơn xe: %s (%s) - %s", skin.DisplayName, priceTag, skin.Description)
+		btn.Parent = row
+		addCorner(btn, 8)
+		local skinIdCopy = skinId
+		btn.Activated:Connect(function()
+			RemotesInit.GetEvent("SelectBusSkinRequest"):FireServer(skinIdCopy)
+		end)
 		skinButtons[skinId] = btn
 	end
 end
@@ -12859,9 +13025,299 @@ btnQuickPing.Activated:Connect(function()
 	quickPingRow.Visible = not quickPingRow.Visible
 end)
 
+local settingsModal = Instance.new("Frame")
+settingsModal.Name = "SettingsModal"
+settingsModal.AnchorPoint = Vector2.new(0.5, 0.5)
+settingsModal.Position = UDim2.fromScale(0.5, 0.5)
+settingsModal.Size = UDim2.fromOffset(410, 322)
+settingsModal.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+settingsModal.Visible = false
+settingsModal.ZIndex = 16
+settingsModal.Active = true
+settingsModal.Parent = screenGui
+addCorner(settingsModal, 14)
+local setStroke = Instance.new("UIStroke")
+setStroke.Color = Color3.fromRGB(56, 189, 248)
+setStroke.Thickness = 1.8
+setStroke.Parent = settingsModal
+
+local setTitle = Instance.new("TextLabel")
+setTitle.Position = UDim2.fromOffset(14, 6)
+setTitle.Size = UDim2.new(1, -100, 0, 36)
+setTitle.BackgroundTransparency = 1
+setTitle.Font = Enum.Font.GothamBold
+setTitle.TextSize = 14
+setTitle.TextXAlignment = Enum.TextXAlignment.Left
+setTitle.TextColor3 = Color3.fromRGB(125, 211, 252)
+setTitle.Text = "⚙ CÀI ĐẶT ÂM THANH & ĐỒ HỌA"
+setTitle.ZIndex = 17
+setTitle.Parent = settingsModal
+
+local function makeSettingsBtn(name: string, yPos: number, bg: Color3, txt: string): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Position = UDim2.fromOffset(14, yPos)
+	b.Size = UDim2.new(1, -28, 0, 44)
+	b.BackgroundColor3 = bg
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 12
+	b.TextWrapped = true
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.Text = txt
+	b.ZIndex = 17
+	b.Parent = settingsModal
+	addCorner(b, 8)
+	return b
+end
+
+local btnCloseSettings = Instance.new("TextButton")
+btnCloseSettings.Name = "BtnCloseSettings"
+btnCloseSettings.AnchorPoint = Vector2.new(1, 0)
+btnCloseSettings.Position = UDim2.new(1, -10, 0, 4)
+btnCloseSettings.Size = UDim2.fromOffset(72, 44)
+btnCloseSettings.BackgroundColor3 = Color3.fromRGB(185, 55, 55)
+btnCloseSettings.Font = Enum.Font.GothamBold
+btnCloseSettings.TextSize = 12
+btnCloseSettings.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnCloseSettings.Text = "ĐÓNG"
+btnCloseSettings.ZIndex = 17
+btnCloseSettings.Parent = settingsModal
+addCorner(btnCloseSettings, 8)
+
+local btnSetBgm = makeSettingsBtn("BtnSetBgm", 54, Color3.fromRGB(30, 64, 175), "")
+local btnSetSfx = makeSettingsBtn("BtnSetSfx", 106, Color3.fromRGB(30, 64, 175), "")
+local btnSetAmbient = makeSettingsBtn("BtnSetAmbient", 158, Color3.fromRGB(54, 96, 118), "")
+local btnSetMotion = makeSettingsBtn("BtnSetMotion", 210, Color3.fromRGB(67, 56, 202), "")
+local btnSetGraphics = makeSettingsBtn("BtnSetGraphics", 262, Color3.fromRGB(54, 92, 148), "")
+
+local function stepVolumeVal(cur: number): number
+	if cur > 0.85 then
+		return 0.7
+	elseif cur > 0.55 then
+		return 0.4
+	elseif cur > 0.1 then
+		return 0.0
+	end
+	return 1.0
+end
+
+local function refreshSettingsModalTexts()
+	local bgmAttr = localPlayer:GetAttribute("BgmVolumeScale")
+	local bgmScale = if typeof(bgmAttr) == "number" then math.clamp(bgmAttr, 0, 1) else 0.7
+	local sfxAttr = localPlayer:GetAttribute("SfxVolumeScale")
+	local sfxScale = if typeof(sfxAttr) == "number" then math.clamp(sfxAttr, 0, 1) else 1.0
+	local muted = localPlayer:GetAttribute("AmbientAudioMuted") == true
+	local rm = localPlayer:GetAttribute("ReduceMotion") == true
+	local q = getCurrentGraphicsQuality()
+	local qLabel = if q == 1 then "THẤP (FPS)" elseif q == 3 then "CAO (ĐẸP)" else "TRUNG BÌNH"
+
+	btnSetBgm.Text = string.format("🎵 Nhạc Nền (BGM): %d%%", math.floor(bgmScale * 100 + 0.5))
+	btnSetSfx.Text = string.format("🔊 Hiệu Ứng Âm Thanh (SFX): %d%%", math.floor(sfxScale * 100 + 0.5))
+	btnSetAmbient.Text = if muted then "🔇 Âm Môi Trường: TẮT" else "🌬️ Âm Môi Trường: BẬT"
+	btnSetAmbient.BackgroundColor3 = if muted then Color3.fromRGB(98, 62, 68) else Color3.fromRGB(54, 96, 118)
+	btnSetMotion.Text = if rm then "📷 Giảm Chuyển Động: BẬT" else "📷 Giảm Chuyển Động: TẮT"
+	btnSetMotion.BackgroundColor3 = if rm then Color3.fromRGB(21, 128, 61) else Color3.fromRGB(67, 56, 202)
+	btnSetGraphics.Text = "🖥️ Mức Đồ Họa: " .. qLabel
+end
+refreshSettingsModalTexts()
+
+btnSettings.Activated:Connect(function()
+	settingsModal.Visible = not settingsModal.Visible
+	if settingsModal.Visible then
+		shopFrame.Visible = false
+		quickPingRow.Visible = false
+		guideFrame.Visible = false
+		refreshSettingsModalTexts()
+	end
+end)
+btnCloseSettings.Activated:Connect(function()
+	settingsModal.Visible = false
+end)
+btnSetBgm.Activated:Connect(function()
+	local bgmAttr = localPlayer:GetAttribute("BgmVolumeScale")
+	local cur = if typeof(bgmAttr) == "number" then bgmAttr else 0.7
+	localPlayer:SetAttribute("BgmVolumeScale", stepVolumeVal(cur))
+	refreshSettingsModalTexts()
+end)
+btnSetSfx.Activated:Connect(function()
+	local sfxAttr = localPlayer:GetAttribute("SfxVolumeScale")
+	local cur = if typeof(sfxAttr) == "number" then sfxAttr else 1.0
+	localPlayer:SetAttribute("SfxVolumeScale", stepVolumeVal(cur))
+	refreshSettingsModalTexts()
+end)
+btnSetAmbient.Activated:Connect(function()
+	settingsHydratedFromServer = true
+	local nextVal = localPlayer:GetAttribute("AmbientAudioMuted") ~= true
+	localPlayer:SetAttribute("AmbientAudioMuted", nextVal)
+	refreshAmbientAudioButton()
+	refreshSettingsModalTexts()
+	settingsRemote:FireServer("AmbientAudioMuted", nextVal)
+end)
+btnSetMotion.Activated:Connect(function()
+	local nextVal = localPlayer:GetAttribute("ReduceMotion") ~= true
+	localPlayer:SetAttribute("ReduceMotion", nextVal)
+	refreshSettingsModalTexts()
+end)
+btnSetGraphics.Activated:Connect(function()
+	settingsHydratedFromServer = true
+	local nextQ = (getCurrentGraphicsQuality() % 3) + 1
+	localPlayer:SetAttribute("GraphicsQuality", nextQ)
+	localPlayer:SetAttribute("LowGraphicsMode", nextQ == 1)
+	refreshGraphicsQualityButton()
+	refreshSettingsModalTexts()
+	settingsRemote:FireServer("GraphicsQuality", nextQ)
+end)
+
+local profileLoaded = false
+local titleDismissed = false
+local titleOpenedAt = os.clock()
+
+local titleOverlay = Instance.new("Frame")
+titleOverlay.Name = "TitleOverlay"
+titleOverlay.Size = UDim2.fromScale(1, 1)
+titleOverlay.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+titleOverlay.BackgroundTransparency = 0.28
+titleOverlay.BorderSizePixel = 0
+titleOverlay.ZIndex = 60
+titleOverlay.Parent = screenGui
+
+local titleCard = Instance.new("Frame")
+titleCard.Name = "TitleCard"
+titleCard.AnchorPoint = Vector2.new(0.5, 0.5)
+titleCard.Position = UDim2.fromScale(0.5, 0.5)
+titleCard.Size = UDim2.fromOffset(430, 248)
+titleCard.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+titleCard.BackgroundTransparency = 0.06
+titleCard.ZIndex = 61
+titleCard.Parent = titleOverlay
+addCorner(titleCard, 16)
+local tcStroke = Instance.new("UIStroke")
+tcStroke.Color = Color3.fromRGB(245, 158, 11)
+tcStroke.Thickness = 2
+tcStroke.Parent = titleCard
+
+local tcTitle = Instance.new("TextLabel")
+tcTitle.Position = UDim2.fromOffset(14, 20)
+tcTitle.Size = UDim2.new(1, -28, 0, 44)
+tcTitle.BackgroundTransparency = 1
+tcTitle.Font = Enum.Font.GothamBlack
+tcTitle.TextScaled = true
+tcTitle.TextColor3 = Color3.fromRGB(253, 224, 71)
+tcTitle.Text = "🚌 CHUYẾN XE ĐÊM 80 KM"
+tcTitle.ZIndex = 62
+tcTitle.Parent = titleCard
+local tcTitleCap = Instance.new("UITextSizeConstraint")
+tcTitleCap.MinTextSize = 15
+tcTitleCap.MaxTextSize = 25
+tcTitleCap.Parent = tcTitle
+
+local tcSub = Instance.new("TextLabel")
+tcSub.Position = UDim2.fromOffset(16, 70)
+tcSub.Size = UDim2.new(1, -32, 0, 44)
+tcSub.BackgroundTransparency = 1
+tcSub.Font = Enum.Font.GothamMedium
+tcSub.TextScaled = true
+tcSub.TextWrapped = true
+tcSub.TextColor3 = Color3.fromRGB(226, 232, 240)
+tcSub.Text = "Lái xe xuyên sương mù · Chống Quái Đêm · Sống sót tới Bình Minh"
+tcSub.ZIndex = 62
+tcSub.Parent = titleCard
+local tcSubCap = Instance.new("UITextSizeConstraint")
+tcSubCap.MinTextSize = 11
+tcSubCap.MaxTextSize = 14
+tcSubCap.Parent = tcSub
+
+local tcStatus = Instance.new("TextLabel")
+tcStatus.Position = UDim2.fromOffset(16, 122)
+tcStatus.Size = UDim2.new(1, -32, 0, 26)
+tcStatus.BackgroundTransparency = 1
+tcStatus.Font = Enum.Font.GothamBold
+tcStatus.TextScaled = true
+tcStatus.TextColor3 = Color3.fromRGB(56, 189, 248)
+tcStatus.Text = "⏳ Đang đồng bộ hồ sơ..."
+tcStatus.ZIndex = 62
+tcStatus.Parent = titleCard
+local tcStatusCap = Instance.new("UITextSizeConstraint")
+tcStatusCap.MinTextSize = 10
+tcStatusCap.MaxTextSize = 14
+tcStatusCap.Parent = tcStatus
+
+local btnPlayTitle = Instance.new("TextButton")
+btnPlayTitle.Name = "BtnPlayTitle"
+btnPlayTitle.Position = UDim2.new(0.16, 0, 0, 162)
+btnPlayTitle.Size = UDim2.new(0.68, 0, 0, 48)
+btnPlayTitle.BackgroundColor3 = Color3.fromRGB(71, 85, 105)
+btnPlayTitle.Font = Enum.Font.GothamBlack
+btnPlayTitle.TextSize = 15
+btnPlayTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnPlayTitle.Text = "▶ LÊN XE NGAY"
+btnPlayTitle.ZIndex = 62
+btnPlayTitle.Parent = titleCard
+addCorner(btnPlayTitle, 10)
+
+local function refreshTitleOverlay()
+	local ready = profileLoaded or (os.clock() - titleOpenedAt >= 5.0)
+	if ready then
+		tcStatus.Text = "✅ Sẵn sàng khởi hành!"
+		tcStatus.TextColor3 = Color3.fromRGB(74, 222, 128)
+		btnPlayTitle.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
+	else
+		tcStatus.Text = "⏳ Đang đồng bộ hồ sơ..."
+		tcStatus.TextColor3 = Color3.fromRGB(56, 189, 248)
+		btnPlayTitle.BackgroundColor3 = Color3.fromRGB(71, 85, 105)
+	end
+end
+
+local function syncTitleHudLayout()
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local vp = cam.ViewportSize
+	local L = HudLayout.compute(vp.X, vp.Y, UserInputService.TouchEnabled, 0)
+	titleCard.Size = UDim2.fromOffset(L.titleCard.w, L.titleCard.h)
+	settingsModal.Size = UDim2.fromOffset(L.settingsModal.w, L.settingsModal.h)
+end
+syncTitleHudLayout()
+
+topBar.Visible = false
+actionRow.Visible = false
+btnPlayTitle.Activated:Connect(function()
+	if not profileLoaded and (os.clock() - titleOpenedAt) < 5.0 then
+		return
+	end
+	titleDismissed = true
+	titleOverlay.Visible = false
+	topBar.Visible = true
+	actionRow.Visible = true
+end)
+task.delay(5.2, function()
+	if not titleDismissed and titleOverlay.Parent then
+		refreshTitleOverlay()
+	end
+end)
+
+local previewSpinAngle = 0
+local previewSpinConn = RunService.RenderStepped:Connect(function(dt: number)
+	if shopFrame.Visible and localPlayer:GetAttribute("ReduceMotion") ~= true then
+		previewSpinAngle += dt * 1.15
+		local rotCf = CFrame.new(0, 0.1, 0) * CFrame.Angles(0, previewSpinAngle, 0)
+		for _, m in ipairs(skinPreviewModels) do
+			if m.Parent then
+				m:PivotTo(rotCf)
+			end
+		end
+	end
+end)
+screenGui.Destroying:Connect(function()
+	previewSpinConn:Disconnect()
+	WaypointController.cleanup()
+end)
+
 btnShop.Activated:Connect(function()
 	shopFrame.Visible = not shopFrame.Visible
 	if shopFrame.Visible then
+		settingsModal.Visible = false
 		quickPingRow.Visible = false
 		guideFrame.Visible = false
 	end
@@ -13264,6 +13720,12 @@ end
 
 -- 8. Cập nhật dữ liệu thời gian thực từ Server
 RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [string]: unknown })
+	if not profileLoaded then
+		profileLoaded = true
+		if not titleDismissed then
+			refreshTitleOverlay()
+		end
+	end
 	local distanceKm = if typeof(snap.DistanceKm) == "number" then snap.DistanceKm else 0
 	local targetKm = if typeof(snap.TargetKm) == "number" then snap.TargetKm else GameConfig.TARGET_DISTANCE_KM
 	local speed = if typeof(snap.Speed) == "number" then snap.Speed else 0
@@ -13272,6 +13734,7 @@ RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [s
 	local armor = if typeof(snap.Armor) == "number" then snap.Armor else 0
 	local chassisHealth = if typeof(snap.ChassisHealth) == "number" then snap.ChassisHealth else 0
 	local gameEnded = snap.GameEnded == true
+	WaypointController.update(distanceKm, speed, fuel, battery, gameEnded, localPlayer:GetAttribute("ReduceMotion") == true)
 
 	local isFrosted = snap.IsFrosted == true
 	local inDarkTunnel = snap.InDarkTunnel == true
@@ -13413,6 +13876,12 @@ end)
 
 -- Đồng bộ Vé Vàng, trạng thái Class, Sơn Xe & cài đặt cá nhân từ Server
 RemotesInit.GetEvent("PlayerMetaUpdate").OnClientEvent:Connect(function(meta: { [string]: unknown })
+	if not profileLoaded then
+		profileLoaded = true
+		if not titleDismissed then
+			refreshTitleOverlay()
+		end
+	end
 	if not settingsHydratedFromServer then
 		settingsHydratedFromServer = true
 		if typeof(meta.GraphicsQuality) == "number" then
@@ -13802,6 +14271,282 @@ end)
 
 bindWindowArmorListeners()
 refreshDriverSeatFTUE()
+]]></ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX00024">
+				<Properties>
+					<string name="Name">HudLayout</string>
+					<string name="ScriptGuid">{7F650B23-2877-5804-92E3-BBBF0673469D}</string>
+					<ProtectedString name="Source"><![CDATA[--!strict
+-- src/client/HudLayout.luau
+-- Bo cuc HUD thuan theo kich thuoc man hinh (moi nut topBar >= 44px)
+
+export type Rect = { x: number, y: number, w: number, h: number }
+
+export type Layout = {
+	compact: boolean,
+	topBar: Rect,
+	topButtons: { Rect },
+	banner: Rect,
+	actionDock: Rect,
+	shopModal: Rect,
+	settingsModal: Rect,
+	titleCard: Rect,
+	minTap: number,
+}
+
+local HudLayout = {}
+
+local MARGIN = 8
+HudLayout.MIN_TAP = 44
+
+local function rect(x: number, y: number, w: number, h: number): Rect
+	return {
+		x = math.floor(x + 0.5),
+		y = math.floor(y + 0.5),
+		w = math.floor(w + 0.5),
+		h = math.floor(h + 0.5),
+	}
+end
+
+local function centerModal(vw: number, vh: number, insetTop: number, maxW: number, maxH: number): Rect
+	local minY = insetTop + 4
+	local availH = math.max(180, vh - minY - 8)
+	local w = math.min(vw - 16, maxW)
+	local h = math.min(availH, maxH)
+	local y = minY + math.floor((availH - h) / 2)
+	return rect((vw - w) / 2, y, w, h)
+end
+
+function HudLayout.overlaps(a: Rect, b: Rect): boolean
+	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
+end
+
+function HudLayout.compute(vw: number, vh: number, _touch: boolean, insetTop: number): Layout
+	local compact = vw < 520
+	local topY = insetTop + 6
+	local barW = math.min(vw - MARGIN * 2, 490)
+	local barH = 86
+	local topBar = rect((vw - barW) / 2, topY, barW, barH)
+
+	local topButtons: { Rect } = {
+		rect(barW - 102, 4, 44, HudLayout.MIN_TAP),
+		rect(barW - 52, 4, 44, HudLayout.MIN_TAP),
+	}
+
+	local bannerY = topY + barH + 6
+	local bannerW = math.min(vw - MARGIN * 2, 490)
+	local banner = rect((vw - bannerW) / 2, bannerY, bannerW, 38)
+
+	local dockW = math.min(vw - MARGIN * 2, 560)
+	local dockH = math.min(64, math.max(48, vh - (bannerY + 44) - MARGIN))
+	local actionDock = rect((vw - dockW) / 2, vh - dockH - MARGIN, dockW, dockH)
+
+	local shopModal = centerModal(vw, vh, insetTop, 454, 344)
+	local settingsModal = centerModal(vw, vh, insetTop, 410, 326)
+	local titleCard = centerModal(vw, vh, insetTop, 430, 250)
+
+	return {
+		compact = compact,
+		topBar = topBar,
+		topButtons = topButtons,
+		banner = banner,
+		actionDock = actionDock,
+		shopModal = shopModal,
+		settingsModal = settingsModal,
+		titleCard = titleCard,
+		minTap = HudLayout.MIN_TAP,
+	}
+end
+
+return HudLayout
+]]></ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX00025">
+				<Properties>
+					<string name="Name">WaypointController</string>
+					<string name="ScriptGuid">{2D6A9235-67EA-5D59-B47F-0862515E78F4}</string>
+					<ProtectedString name="Source"><![CDATA[--!strict
+-- src/client/WaypointController.luau
+-- Diem danh dau 3D (BillboardGui kem khoang cach) cho Ghe Lai, Nap Xang/Pin & Cua Kinh hong
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local WaypointController = {}
+
+local cachedBus: Instance? = nil
+local driverLabel: TextLabel? = nil
+local refuelLabel: TextLabel? = nil
+local windowLabel: TextLabel? = nil
+local windowPartAttached: BasePart? = nil
+
+local function makeBeacon(part: BasePart, name: string, offsetY: number, width: number, col: Color3): TextLabel
+	local old = part:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	local bb = Instance.new("BillboardGui")
+	bb.Name = name
+	bb.Size = UDim2.new(0, width, 0, 28)
+	bb.StudsOffset = Vector3.new(0, offsetY, 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 140
+	bb.Enabled = false
+	bb.Parent = part
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, 0, 1, 0)
+	lbl.BackgroundColor3 = Color3.fromRGB(18, 21, 28)
+	lbl.BackgroundTransparency = 0.2
+	lbl.TextColor3 = col
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextScaled = true
+	lbl.Text = ""
+	lbl.Parent = bb
+
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 6)
+	c.Parent = lbl
+	local s = Instance.new("UIStroke")
+	s.Color = col
+	s.Thickness = 1.5
+	s.Parent = lbl
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MinTextSize = 9
+	cap.MaxTextSize = 13
+	cap.Parent = lbl
+	return lbl
+end
+
+local function destroyBeacon(lbl: TextLabel?)
+	if lbl and lbl.Parent then
+		lbl.Parent:Destroy()
+	end
+end
+
+local function setBeaconState(lbl: TextLabel?, visible: boolean, text: string?, color: Color3?)
+	if not lbl or not lbl.Parent then
+		return
+	end
+	local bb = lbl.Parent
+	if bb and bb:IsA("BillboardGui") then
+		bb.Enabled = visible
+	end
+	if visible and text then
+		lbl.Text = text
+	end
+	if color then
+		lbl.TextColor3 = color
+		local st = lbl:FindFirstChildOfClass("UIStroke")
+		if st then
+			st.Color = color
+		end
+	end
+end
+
+local function getPlayerPos(): Vector3?
+	local lp = Players.LocalPlayer
+	local char = if lp then lp.Character else nil
+	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	if hrp and hrp:IsA("BasePart") then
+		return hrp.Position
+	end
+	return nil
+end
+
+local function withDist(lbl: TextLabel?, text: string, myPos: Vector3?): string
+	if not (lbl and myPos) then
+		return text
+	end
+	local bb = lbl.Parent
+	local part = if bb then bb.Parent else nil
+	if part and part:IsA("BasePart") then
+		local dist = math.floor((part.Position - myPos).Magnitude + 0.5)
+		return text .. " · " .. tostring(dist) .. "m"
+	end
+	return text
+end
+
+local function attachIfMissing(bus: Instance, partName: string, guiName: string, offsetY: number, width: number, col: Color3, current: TextLabel?): TextLabel?
+	if current and current.Parent then
+		return current
+	end
+	local part = bus:FindFirstChild(partName)
+	if part and part:IsA("BasePart") then
+		return makeBeacon(part, guiName, offsetY, width, col)
+	end
+	return nil
+end
+
+function WaypointController.cleanup()
+	destroyBeacon(driverLabel)
+	destroyBeacon(refuelLabel)
+	destroyBeacon(windowLabel)
+	driverLabel = nil
+	refuelLabel = nil
+	windowLabel = nil
+	windowPartAttached = nil
+	cachedBus = nil
+end
+
+function WaypointController.update(distanceKm: number, speed: number, fuel: number, battery: number, gameEnded: boolean, hidden: boolean)
+	if hidden or gameEnded then
+		setBeaconState(driverLabel, false, nil, nil)
+		setBeaconState(refuelLabel, false, nil, nil)
+		setBeaconState(windowLabel, false, nil, nil)
+		return
+	end
+
+	local bus = Workspace:FindFirstChild("NightBus")
+	if not bus then
+		return
+	end
+	if cachedBus ~= bus then
+		WaypointController.cleanup()
+		cachedBus = bus
+	end
+
+	local myPos = getPlayerPos()
+	driverLabel = attachIfMissing(bus, "DriverSeat", "WpDriverSeat", 4.4, 128, Color3.fromRGB(250, 204, 21), driverLabel)
+	refuelLabel = attachIfMissing(bus, "RefuelPoint", "WpRefuel", 4.2, 136, Color3.fromRGB(251, 146, 60), refuelLabel)
+
+	local showDriver = (distanceKm <= 1.5) and (speed < 5)
+	setBeaconState(driverLabel, showDriver, withDist(driverLabel, "🚌 Ghế Lái", myPos), Color3.fromRGB(250, 204, 21))
+
+	local showRefuel = (fuel < 35) or (battery < 35)
+	setBeaconState(refuelLabel, showRefuel, withDist(refuelLabel, "⛽ Nạp Xăng / Pin", myPos), Color3.fromRGB(251, 146, 60))
+
+	local damagedPart: BasePart? = nil
+	local lowestHp = 50
+	local winFolder = bus:FindFirstChild("WindowFolder")
+	if winFolder then
+		for i = 1, 4 do
+			local wp = winFolder:FindFirstChild("Window_" .. tostring(i))
+			if wp and wp:IsA("BasePart") then
+				local hpAttr = wp:GetAttribute("ArmorHealth")
+				if typeof(hpAttr) == "number" and hpAttr < lowestHp then
+					lowestHp = hpAttr
+					damagedPart = wp
+				end
+			end
+		end
+	end
+
+	if damagedPart ~= windowPartAttached then
+		destroyBeacon(windowLabel)
+		windowLabel = nil
+		windowPartAttached = damagedPart
+		if damagedPart then
+			windowLabel = makeBeacon(damagedPart, "WpDamagedWindow", 3.4, 142, Color3.fromRGB(248, 113, 113))
+		end
+	end
+	setBeaconState(windowLabel, damagedPart ~= nil, withDist(windowLabel, "🔧 Gia Cố Cửa Kính", myPos), Color3.fromRGB(248, 113, 113))
+end
+
+return WaypointController
 ]]></ProtectedString>
 				</Properties>
 			</Item>

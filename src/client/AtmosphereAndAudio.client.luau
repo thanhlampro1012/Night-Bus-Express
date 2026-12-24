@@ -132,6 +132,80 @@ rainEmitter.LightEmission = 0.15
 rainEmitter.LightInfluence = 0.6
 rainEmitter.Parent = rainPart
 
+local bgmGroup = Instance.new("SoundGroup")
+bgmGroup.Name = "NBE_BGM"
+bgmGroup.Parent = SoundService
+
+local ambientBgmSound = Instance.new("Sound")
+ambientBgmSound.Name = "NightBusAmbientBgm"
+ambientBgmSound.SoundId = GameConfig.SOUNDS.EngineLoop
+ambientBgmSound.Looped = true
+ambientBgmSound.Volume = 0.09
+ambientBgmSound.PlaybackSpeed = 0.45
+ambientBgmSound.SoundGroup = bgmGroup
+ambientBgmSound.Parent = SoundService
+
+local bgmEq = Instance.new("EqualizerSoundEffect")
+bgmEq.LowGain = 4
+bgmEq.MidGain = -4
+bgmEq.HighGain = -12
+bgmEq.Parent = ambientBgmSound
+
+if localPlayer:GetAttribute("BgmVolumeScale") == nil then
+	localPlayer:SetAttribute("BgmVolumeScale", 0.7)
+end
+if localPlayer:GetAttribute("SfxVolumeScale") == nil then
+	localPlayer:SetAttribute("SfxVolumeScale", 1.0)
+end
+if localPlayer:GetAttribute("ReduceMotion") == nil then
+	localPlayer:SetAttribute("ReduceMotion", false)
+end
+
+local function getBgmScale(): number
+	local v = localPlayer:GetAttribute("BgmVolumeScale")
+	return if typeof(v) == "number" then math.clamp(v, 0, 1) else 0.7
+end
+
+local function getSfxScale(): number
+	local v = localPlayer:GetAttribute("SfxVolumeScale")
+	return if typeof(v) == "number" then math.clamp(v, 0, 1) else 1.0
+end
+
+local bgmVolumeScale = getBgmScale()
+local sfxVolumeScale = getSfxScale()
+local reduceMotionEnabled = localPlayer:GetAttribute("ReduceMotion") == true
+bgmGroup.Volume = bgmVolumeScale
+
+local function syncAmbientBgm()
+	local muted = localPlayer:GetAttribute("AmbientAudioMuted") == true
+	if muted or bgmVolumeScale <= 0 then
+		bgmGroup.Volume = 0
+		if ambientBgmSound.IsPlaying then
+			ambientBgmSound:Pause()
+		end
+	else
+		bgmGroup.Volume = bgmVolumeScale
+		ambientBgmSound.Volume = 0.09
+		if not ambientBgmSound.IsPlaying then
+			pcall(function()
+				ambientBgmSound:Play()
+			end)
+		end
+	end
+end
+
+localPlayer:GetAttributeChangedSignal("BgmVolumeScale"):Connect(function()
+	bgmVolumeScale = getBgmScale()
+	syncAmbientBgm()
+end)
+localPlayer:GetAttributeChangedSignal("SfxVolumeScale"):Connect(function()
+	sfxVolumeScale = getSfxScale()
+end)
+localPlayer:GetAttributeChangedSignal("ReduceMotion"):Connect(function()
+	reduceMotionEnabled = localPlayer:GetAttribute("ReduceMotion") == true
+end)
+syncAmbientBgm()
+
 -- Tiếng sấm rền xa dùng âm thanh chuẩn trong GameConfig + Reverb & Equalizer trầm
 local thunderSound = Instance.new("Sound")
 thunderSound.Name = "DistantThunderSound"
@@ -486,9 +560,9 @@ local function triggerLightningFlash(sessionToken: number)
 
 	-- Độ trễ ánh sáng -> âm thanh tạo cảm giác tiếng sấm rền từ xa
 	task.delay(0.35 + math.random() * 0.4, function()
-		if stormSessionToken == sessionToken and not ambientAudioMuted then
+		if stormSessionToken == sessionToken and not ambientAudioMuted and sfxVolumeScale > 0 then
 			thunderSound.PlaybackSpeed = 0.34 + math.random() * 0.1
-			thunderSound.Volume = 0.55 + math.random() * 0.15
+			thunderSound.Volume = (0.55 + math.random() * 0.15) * sfxVolumeScale
 			thunderSound:Play()
 		end
 	end)
@@ -605,6 +679,7 @@ end)
 
 localPlayer:GetAttributeChangedSignal("AmbientAudioMuted"):Connect(function()
 	ambientAudioMuted = localPlayer:GetAttribute("AmbientAudioMuted") == true
+	syncAmbientBgm()
 	if ambientAudioMuted then
 		if snowWindSound.IsPlaying then
 			snowWindSound:Stop()
@@ -686,9 +761,9 @@ task.spawn(function()
 			monsterProximityRatio = math.clamp((38 - closestDist) / 28, 0, 1)
 			local pulseInterval = 1.65 - monsterProximityRatio * 0.85
 			local now = os.clock()
-			if (not ambientAudioMuted) and (now - lastTensionPulseClock) >= pulseInterval then
+			if (not ambientAudioMuted) and sfxVolumeScale > 0 and (now - lastTensionPulseClock) >= pulseInterval then
 				lastTensionPulseClock = now
-				tensionSound.Volume = 0.14 + monsterProximityRatio * 0.24
+				tensionSound.Volume = (0.14 + monsterProximityRatio * 0.24) * sfxVolumeScale
 				tensionSound.PlaybackSpeed = 0.68 + monsterProximityRatio * 0.22
 				tensionSound:Play()
 			end
@@ -766,9 +841,9 @@ RemotesInit.GetEvent("ClientFeedbackFX").OnClientEvent:Connect(function(fxType: 
 		hornPulseEndClock = now + 0.26
 		shakeEndClock = math.max(shakeEndClock, now + 0.34)
 		shakeIntensity = math.max(shakeIntensity, 0.55 * power)
-		if not ambientAudioMuted then
+		if not ambientAudioMuted and sfxVolumeScale > 0 then
 			thunderSound.PlaybackSpeed = 0.72
-			thunderSound.Volume = 0.85
+			thunderSound.Volume = 0.85 * sfxVolumeScale
 			thunderSound:Play()
 		end
 	end
@@ -810,8 +885,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 
 	-- Điều chỉnh âm lượng gió Đèo Bão Tuyết mượt mà độc lập FPS (0 Instance.new trong RenderStepped)
-	local targetWindVol = if (not currentGameEnded) and (not ambientAudioMuted) and inSnowPassMode
-		then (if rainActive then 0.22 else 0.10)
+	local targetWindVol = if (not currentGameEnded) and (not ambientAudioMuted) and sfxVolumeScale > 0 and inSnowPassMode
+		then (if rainActive then 0.22 else 0.10) * sfxVolumeScale
 		else 0
 	if targetWindVol > 0.01 then
 		if not snowWindSound.IsPlaying then
@@ -902,11 +977,11 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 
 	local shakeVec = Vector3.zero
-	if t < shakeEndClock then
+	if (not reduceMotionEnabled) and t < shakeEndClock then
 		local decay = math.clamp((shakeEndClock - t) / 0.25, 0, 1)
 		local amp = shakeIntensity * decay
 		shakeVec = Vector3.new(math.sin(t * 78) * amp, math.cos(t * 92) * amp, 0)
-	else
+	elseif t >= shakeEndClock then
 		shakeIntensity = 0
 	end
 
@@ -914,7 +989,9 @@ RunService.RenderStepped:Connect(function(dt: number)
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	local cam = Workspace.CurrentCamera
 	if hum then
-		if (not lowGraphicsEnabled) and hum.Sit and currentBusSpeed > 12 then
+		if reduceMotionEnabled then
+			hum.CameraOffset = Vector3.zero
+		elseif (not lowGraphicsEnabled) and hum.Sit and currentBusSpeed > 12 then
 			local vibeMult = if graphicsQuality >= 3 then 1.25 else 1.0
 			local intensity = math.clamp(currentBusSpeed / 65, 0.2, 1) * 0.045 * vibeMult
 			hum.CameraOffset = Vector3.new(math.sin(t * 27) * intensity, math.cos(t * 34) * intensity, 0) + shakeVec
@@ -926,7 +1003,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 	if cam then
 		local targetFov = 70
-		if (not lowGraphicsEnabled) and (not currentGameEnded) and hum and hum.Sit then
+		if (not reduceMotionEnabled) and (not lowGraphicsEnabled) and (not currentGameEnded) and hum and hum.Sit then
 			local speedRatio = math.clamp(currentBusSpeed / GameConfig.BUS.MaxSpeed, 0, 1)
 			local maxBoost = if graphicsQuality >= 3 then 10 else 6
 			local impactDip = if t < shakeEndClock then (-2.2 * shakeIntensity) else 0
