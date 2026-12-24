@@ -698,7 +698,7 @@ task.spawn(function()
 	end
 end)
 
-RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [string]: any })
+RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [string]: unknown })
 	currentBusSpeed = tonumber(snap.Speed) or 0
 	currentDistanceKm = tonumber(snap.DistanceKm) or 0
 	local nextGameEnded = snap.GameEnded == true
@@ -741,7 +741,7 @@ RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [s
 	end
 end)
 
-RemotesInit.GetEvent("ClientFeedbackFX").OnClientEvent:Connect(function(fxType: any, rawPower: any)
+RemotesInit.GetEvent("ClientFeedbackFX").OnClientEvent:Connect(function(fxType: unknown, rawPower: unknown)
 	if typeof(fxType) ~= "string" then
 		return
 	end
@@ -776,7 +776,7 @@ end)
 
 Workspace.ChildAdded:Connect(function(child: Instance)
 	if child.Name == "NightBus" then
-		task.defer(refreshCachedBusMotors)
+		task.defer(refreshCachedBusMotors, true)
 	end
 end)
 refreshCachedBusMotors()

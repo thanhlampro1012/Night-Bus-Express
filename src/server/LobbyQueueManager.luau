@@ -12,8 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local BusController = require(ServerFolder:WaitForChild("BusController"))
+local BusController = require(script.Parent:WaitForChild("BusController"))
 
 local LobbyQueueManager = {}
 
@@ -235,7 +234,8 @@ local function launchGateParty(gate: GateState)
 			end
 
 			local teleportOptions = Instance.new("TeleportOptions")
-			teleportOptions.ReservedServerAccessCode = accessCodeOrErr
+			local mutableOpts = (teleportOptions :: unknown) :: { ReservedServerAccessCode: string }
+			mutableOpts.ReservedServerAccessCode = accessCodeOrErr
 
 			local tpOk, tpErr = pcall(function()
 				TeleportService:TeleportAsync(placeId, squad, teleportOptions)

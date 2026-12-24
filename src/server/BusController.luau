@@ -9,11 +9,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local DownedReviveManager = require(ServerFolder:WaitForChild("DownedReviveManager"))
-local WorldBuilder = require(ServerFolder:WaitForChild("WorldBuilder"))
-local DailyQuestManager = require(ServerFolder:WaitForChild("DailyQuestManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local DownedReviveManager = require(script.Parent:WaitForChild("DownedReviveManager"))
+local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
+local DailyQuestManager = require(script.Parent:WaitForChild("DailyQuestManager"))
 
 local function lockBusServerOwnership(busModel: Model)
 	local ch = busModel.PrimaryPart
@@ -191,11 +190,15 @@ local function spawnBridgeLightningStrike(busModel: Model, targetX: number, targ
 		telegraph.Transparency = 0.08
 		telegraph.Size = Vector3.new(34, 5.4, 5.4)
 
-		local hitX = math.abs(state.LateralX - targetX) < 7.5
-		local hitZ = math.abs(state.CurrentZ - targetZ) < 15.5
+		local curState = state
+		if not curState then
+			return
+		end
+		local hitX = math.abs(curState.LateralX - targetX) < 7.5
+		local hitZ = math.abs(curState.CurrentZ - targetZ) < 15.5
 		if hitX and hitZ then
 			local dmg = GameConfig.COLLAPSED_BRIDGE.LightningDamage
-			state.ChassisHealth = math.max(0, state.ChassisHealth - dmg)
+			curState.ChassisHealth = math.max(0, curState.ChassisHealth - dmg)
 			local chassis = busModel.PrimaryPart
 			local crashSnd = if chassis then chassis:FindFirstChild("CrashSound") :: Sound? else nil
 			if crashSnd then
@@ -988,7 +991,7 @@ function BusController.Init(busModel: Model)
 
 	-- Nút bấm HUD: Bật/tắt đèn pha (F) & Phanh/Còi khẩn cấp (H)
 	local controlRemote = RemotesInit.GetEvent("ToggleBusControl")
-	controlRemote.OnServerEvent:Connect(function(player: Player, action: any)
+	controlRemote.OnServerEvent:Connect(function(player: Player, action: unknown)
 		if not state or state.GameEnded or typeof(action) ~= "string" or player:GetAttribute("IsDowned") == true then
 			return
 		end
@@ -1539,7 +1542,33 @@ local function isCurrentZInDarkTunnel(currentZ: number): boolean
 	return table.find(GameConfig.DARK_TUNNEL.ChunkOffsets, modIdx) ~= nil
 end
 
-function BusController.GetSnapshot(): { [string]: any }?
+export type BusSnapshot = {
+	DistanceKm: number,
+	TargetKm: number,
+	Speed: number,
+	Fuel: number,
+	MaxFuel: number,
+	Battery: number,
+	MaxBattery: number,
+	Armor: number,
+	MinWindowArmor: number,
+	ChassisHealth: number,
+	MaxChassisHealth: number,
+	HeadlightsOn: boolean,
+	IsFrosted: boolean,
+	InDarkTunnel: boolean,
+	InStormBridge: boolean,
+	EndlessMode: boolean,
+	CargoActive: boolean,
+	NightmareMode: boolean,
+	TrunkCount: number,
+	BusPosition: Vector3,
+	CurrentZ: number,
+	GameEnded: boolean,
+	RunElapsedSeconds: number?,
+}
+
+function BusController.GetSnapshot(): BusSnapshot?
 	if not state then
 		return nil
 	end

@@ -129,7 +129,7 @@ RemotesInit.GetEvent("RecallToBusRequest").OnServerEvent:Connect(function(player
 end)
 
 -- Lưu bền vững tùy chọn cá nhân (Mức Đồ Họa 1-3 & Âm Thanh Môi Trường) vào DataStore
-RemotesInit.GetEvent("UpdateClientSettingsRequest").OnServerEvent:Connect(function(player: Player, settingKey: any, value: any)
+RemotesInit.GetEvent("UpdateClientSettingsRequest").OnServerEvent:Connect(function(player: Player, settingKey: unknown, value: unknown)
 	if typeof(settingKey) ~= "string" then
 		return
 	end
@@ -159,7 +159,7 @@ RemotesInit.GetEvent("UpdateClientSettingsRequest").OnServerEvent:Connect(functi
 end)
 
 -- Giao tiếp nhanh Co-op 1 chạm (Quick Chat / Ping trên đầu nhân vật & Banner tổ đội)
-RemotesInit.GetEvent("QuickPingRequest").OnServerEvent:Connect(function(player: Player, pingId: any)
+RemotesInit.GetEvent("QuickPingRequest").OnServerEvent:Connect(function(player: Player, pingId: unknown)
 	if typeof(pingId) ~= "string" then
 		return
 	end
@@ -240,7 +240,7 @@ local function refreshFriendBonusesForAll(notifyPlayer: Player?)
 				for _, other in ipairs(playersList) do
 					if other ~= plr and other.Parent == Players and plr.UserId > 0 and other.UserId > 0 then
 						local ok, isFriend = pcall(function()
-							return plr:IsFriendsWith(other.UserId)
+							return plr:IsFriendsWithAsync(other.UserId)
 						end)
 						if ok and isFriend then
 							friendCount += 1
@@ -407,7 +407,7 @@ local function buildMvpSummaryLine(): string
 	return "MVP: " .. table.concat(parts, "  |  ")
 end
 
-local function buildBusStateSignature(snap: { [string]: any }): string
+local function buildBusStateSignature(snap: { [string]: unknown } | BusController.BusSnapshot): string
 	return string.format(
 		"%.1f|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d",
 		tonumber(snap.DistanceKm) or 0,

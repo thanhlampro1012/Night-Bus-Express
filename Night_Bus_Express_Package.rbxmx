@@ -869,6 +869,20 @@ local MonetizationConfig = {}
 
 MonetizationConfig.DEV_FREE_TEST_IN_STUDIO = true
 
+export type GamepassSpec = {
+	Id: number,
+	DisplayName: string,
+	PriceRobux: number,
+	Description: string,
+}
+
+export type ProductSpec = {
+	Id: number,
+	DisplayName: string,
+	PriceRobux: number,
+	RewardAction: string,
+}
+
 MonetizationConfig.GAMEPASSES = {
 	VIP_MechanicClass = {
 		Id = 0,
@@ -888,7 +902,7 @@ MonetizationConfig.GAMEPASSES = {
 		PriceRobux = 199,
 		Description = "Nhận x2 Vé Vàng tại mọi cột mốc 10 KM và túi vé nhặt được",
 	},
-}
+} :: { [string]: GamepassSpec }
 
 MonetizationConfig.PRODUCTS = {
 	ReviveSelfOrTeam = {
@@ -909,7 +923,7 @@ MonetizationConfig.PRODUCTS = {
 		PriceRobux = 99,
 		RewardAction = "Grant250Tickets",
 	},
-}
+} :: { [string]: ProductSpec }
 
 return MonetizationConfig
 ]]></ProtectedString>
@@ -1012,13 +1026,13 @@ return RemotesInit
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local analyticsService: any = nil
+local analyticsService: AnalyticsService? = nil
 do
 	local ok, svc = pcall(function()
 		return game:GetService("AnalyticsService")
 	end)
 	if ok and svc then
-		analyticsService = svc
+		analyticsService = svc :: AnalyticsService
 	end
 end
 
@@ -1046,7 +1060,7 @@ function AnalyticsManager.LogOnboardingStep(player: Player, step: number, stepNa
 		return
 	end
 
-	local svc = analyticsService
+	local svc = analyticsService :: AnalyticsService
 	pcall(function()
 		svc:LogOnboardingFunnelStepEvent(player, step, stepName)
 	end)
@@ -1073,7 +1087,7 @@ function AnalyticsManager.LogEconomyFlow(
 		return
 	end
 
-	local svc = analyticsService
+	local svc = analyticsService :: AnalyticsService
 	local txType = transactionType or (if isSource then "Gameplay" else "Shop")
 	pcall(function()
 		local flowEnum = if isSource
@@ -1110,11 +1124,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local DownedReviveManager = require(ServerFolder:WaitForChild("DownedReviveManager"))
-local WorldBuilder = require(ServerFolder:WaitForChild("WorldBuilder"))
-local DailyQuestManager = require(ServerFolder:WaitForChild("DailyQuestManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local DownedReviveManager = require(script.Parent:WaitForChild("DownedReviveManager"))
+local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
+local DailyQuestManager = require(script.Parent:WaitForChild("DailyQuestManager"))
 
 local function lockBusServerOwnership(busModel: Model)
 	local ch = busModel.PrimaryPart
@@ -1292,11 +1305,15 @@ local function spawnBridgeLightningStrike(busModel: Model, targetX: number, targ
 		telegraph.Transparency = 0.08
 		telegraph.Size = Vector3.new(34, 5.4, 5.4)
 
-		local hitX = math.abs(state.LateralX - targetX) < 7.5
-		local hitZ = math.abs(state.CurrentZ - targetZ) < 15.5
+		local curState = state
+		if not curState then
+			return
+		end
+		local hitX = math.abs(curState.LateralX - targetX) < 7.5
+		local hitZ = math.abs(curState.CurrentZ - targetZ) < 15.5
 		if hitX and hitZ then
 			local dmg = GameConfig.COLLAPSED_BRIDGE.LightningDamage
-			state.ChassisHealth = math.max(0, state.ChassisHealth - dmg)
+			curState.ChassisHealth = math.max(0, curState.ChassisHealth - dmg)
 			local chassis = busModel.PrimaryPart
 			local crashSnd = if chassis then chassis:FindFirstChild("CrashSound") :: Sound? else nil
 			if crashSnd then
@@ -2089,7 +2106,7 @@ function BusController.Init(busModel: Model)
 
 	-- Nút bấm HUD: Bật/tắt đèn pha (F) & Phanh/Còi khẩn cấp (H)
 	local controlRemote = RemotesInit.GetEvent("ToggleBusControl")
-	controlRemote.OnServerEvent:Connect(function(player: Player, action: any)
+	controlRemote.OnServerEvent:Connect(function(player: Player, action: unknown)
 		if not state or state.GameEnded or typeof(action) ~= "string" or player:GetAttribute("IsDowned") == true then
 			return
 		end
@@ -2640,7 +2657,33 @@ local function isCurrentZInDarkTunnel(currentZ: number): boolean
 	return table.find(GameConfig.DARK_TUNNEL.ChunkOffsets, modIdx) ~= nil
 end
 
-function BusController.GetSnapshot(): { [string]: any }?
+export type BusSnapshot = {
+	DistanceKm: number,
+	TargetKm: number,
+	Speed: number,
+	Fuel: number,
+	MaxFuel: number,
+	Battery: number,
+	MaxBattery: number,
+	Armor: number,
+	MinWindowArmor: number,
+	ChassisHealth: number,
+	MaxChassisHealth: number,
+	HeadlightsOn: boolean,
+	IsFrosted: boolean,
+	InDarkTunnel: boolean,
+	InStormBridge: boolean,
+	EndlessMode: boolean,
+	CargoActive: boolean,
+	NightmareMode: boolean,
+	TrunkCount: number,
+	BusPosition: Vector3,
+	CurrentZ: number,
+	GameEnded: boolean,
+	RunElapsedSeconds: number?,
+}
+
+function BusController.GetSnapshot(): BusSnapshot?
 	if not state then
 		return nil
 	end
@@ -2710,14 +2753,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local MonsterDirector = require(ServerFolder:WaitForChild("MonsterDirector"))
-local BusController = require(ServerFolder:WaitForChild("BusController"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local MonsterDirector = require(script.Parent:WaitForChild("MonsterDirector"))
+local BusController = require(script.Parent:WaitForChild("BusController"))
 
 local ChunkAndLootManager = {}
 
-local roadFolder: Folder = nil :: any
+local roadFolder: Folder? = nil
 local activeChunks: { [number]: Model } = {}
 local lastProcessedChunkIdx: number? = nil
 local lastTraderBuyClock: { [Player]: number } = {}
@@ -4451,8 +4493,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
 
 local DailyQuestManager = {}
 
@@ -4643,7 +4684,7 @@ function DailyQuestManager.AwardBadge(player: Player, badgeKey: string)
 			return
 		end
 		local okAward = pcall(function()
-			BadgeService:AwardBadge(player.UserId, spec.Id)
+			BadgeService:AwardBadgeAsync(player.UserId, spec.Id)
 		end)
 		if okAward and player.Parent == Players then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
@@ -4746,6 +4787,7 @@ return DailyQuestManager
 -- 3. Lưu song song (Parallel BindToClose) đảm bảo kịp hạn 30s khi đóng Server.
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -4754,19 +4796,26 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local AnalyticsManager = require(ServerFolder:WaitForChild("AnalyticsManager"))
+local AnalyticsManager = require(script.Parent:WaitForChild("AnalyticsManager"))
 
 local DataManager = {}
 
+local IS_STUDIO = RunService:IsStudio()
 local DATASTORE_NAME = "NightBus_PlayerData_v2"
 local DATA_SCHEMA_VERSION = 2
+local SESSION_LOCK_TTL_SEC = 300
 local MAX_SAVED_RECEIPTS = 50
+local CURRENT_JOB_ID = if #game.JobId > 0 then game.JobId else HttpService:GenerateGUID(false)
 
 local playerStore: GlobalDataStore? = nil
 pcall(function()
 	playerStore = DataStoreService:GetDataStore(DATASTORE_NAME)
 end)
+
+export type SessionLock = {
+	jobId: string,
+	lockedAt: number,
+}
 
 export type DailyQuestState = {
 	Progress: number,
@@ -4774,6 +4823,7 @@ export type DailyQuestState = {
 }
 
 export type PlayerProfile = {
+	SessionLock: SessionLock?,
 	GoldTickets: number,
 	BestDistanceKm: number,
 	BestVictoryTimeSec: number,
@@ -4807,6 +4857,8 @@ export type PlayerProfile = {
 
 local sessionProfiles: { [Player]: PlayerProfile } = {}
 local savingInProgress: { [Player]: boolean } = {}
+local lockOwned: { [Player]: boolean } = {}
+local loadingPlayers: { [Player]: boolean } = {}
 local runTicketMultiplier = 1.0
 
 function DataManager.SetRunTicketMultiplier(mult: number)
@@ -4819,6 +4871,7 @@ end
 
 local function createDefaultProfile(loadedOk: boolean): PlayerProfile
 	return {
+		SessionLock = nil,
 		GoldTickets = 50,
 		BestDistanceKm = 0,
 		BestVictoryTimeSec = 0,
@@ -4900,16 +4953,48 @@ end
 function DataManager.LoadPlayer(player: Player): PlayerProfile?
 	local profile = createDefaultProfile(playerStore == nil)
 	local key = "Player_" .. tostring(player.UserId)
+	loadingPlayers[player] = true
+	lockOwned[player] = false
 
 	if playerStore then
-		local storeRef = playerStore
+		local storeRef = playerStore :: GlobalDataStore
 		for _ = 1, 3 do
-			local ok, saved = pcall(function()
-				return storeRef:GetAsync(key)
+			local rawLoaded: unknown = nil
+			local lockBusy = false
+			local ok = pcall(function()
+				storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
+					rawLoaded = nil
+					lockBusy = false
+					local nowSec = os.time()
+					local nextData: { [string]: unknown } = {}
+					if type(oldRaw) == "table" then
+						local oldTbl = oldRaw :: { [string]: unknown }
+						local oldLock = oldTbl.SessionLock
+						if type(oldLock) == "table" then
+							local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
+							local lockJob = if type(lockTbl.jobId) == "string" then lockTbl.jobId else ""
+							local lockedAt = if type(lockTbl.lockedAt) == "number" then lockTbl.lockedAt else 0
+							if lockJob ~= "" and lockJob ~= CURRENT_JOB_ID and (nowSec - lockedAt) < SESSION_LOCK_TTL_SEC then
+								lockBusy = true
+								return nil
+							end
+						end
+						for k, v in pairs(oldTbl) do
+							nextData[k] = v
+						end
+						rawLoaded = oldRaw
+					end
+					nextData.SchemaVersion = DATA_SCHEMA_VERSION
+					nextData.SessionLock = { jobId = CURRENT_JOB_ID, lockedAt = nowSec }
+					return nextData
+				end)
 			end)
-			if ok then
+			if ok and not lockBusy then
 				profile.LoadedFromStore = true
-				if type(saved) == "table" then
+				lockOwned[player] = true
+				profile.SessionLock = { jobId = CURRENT_JOB_ID, lockedAt = os.time() }
+				if type(rawLoaded) == "table" then
+					local saved = rawLoaded :: { [string]: unknown }
 					profile.GoldTickets = tonumber(saved.GoldTickets) or profile.GoldTickets
 					profile.BestDistanceKm = tonumber(saved.BestDistanceKm) or 0
 					local savedBestTime = tonumber(saved.BestVictoryTimeSec)
@@ -4917,7 +5002,7 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile?
 						profile.BestVictoryTimeSec = savedBestTime
 					end
 					if type(saved.UnlockedClasses) == "table" then
-						for classId, val in pairs(saved.UnlockedClasses) do
+						for classId, val in pairs(saved.UnlockedClasses :: { [unknown]: unknown }) do
 							if val == true then
 								profile.UnlockedClasses[tostring(classId)] = true
 							end
@@ -4931,14 +5016,14 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile?
 						profile.SelectedClass = saved.SelectedClass
 					end
 					if type(saved.UnlockedBusSkins) == "table" then
-						for skinId, val in pairs(saved.UnlockedBusSkins) do
+						for skinId, val in pairs(saved.UnlockedBusSkins :: { [unknown]: unknown }) do
 							if val == true then
 								profile.UnlockedBusSkins[tostring(skinId)] = true
 							end
 						end
 					end
 					if type(saved.UnlockedAchievements) == "table" then
-						for achId, val in pairs(saved.UnlockedAchievements) do
+						for achId, val in pairs(saved.UnlockedAchievements :: { [unknown]: unknown }) do
 							if val == true then
 								profile.UnlockedAchievements[tostring(achId)] = true
 							end
@@ -4961,15 +5046,16 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile?
 						profile.SelectedBusSkin = saved.SelectedBusSkin
 					end
 					if type(saved.BusUpgrades) == "table" then
+						local savedUpgrades = saved.BusUpgrades :: { [string]: unknown }
 						for upgId, upgSpec in pairs(GameConfig.BUS_UPGRADES) do
-							local lvl = tonumber(saved.BusUpgrades[upgId])
+							local lvl = tonumber(savedUpgrades[upgId])
 							if lvl then
 								profile.BusUpgrades[upgId] = math.clamp(math.floor(lvl), 0, upgSpec.MaxLevel)
 							end
 						end
 					end
 					if type(saved.LifetimeStats) == "table" then
-						for statKey, rawVal in pairs(saved.LifetimeStats) do
+						for statKey, rawVal in pairs(saved.LifetimeStats :: { [unknown]: unknown }) do
 							local num = tonumber(rawVal)
 							if num and num >= 0 then
 								profile.LifetimeStats[tostring(statKey)] = math.floor(num)
@@ -4977,7 +5063,7 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile?
 						end
 					end
 					if type(saved.RedeemedCodes) == "table" then
-						for codeKey, val in pairs(saved.RedeemedCodes) do
+						for codeKey, val in pairs(saved.RedeemedCodes :: { [unknown]: unknown }) do
 							if val == true then
 								profile.RedeemedCodes[tostring(codeKey)] = true
 							end
@@ -4987,17 +5073,18 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile?
 					profile.LastLoginDay = tonumber(saved.LastLoginDay) or 0
 					profile.DailyDayId = tonumber(saved.DailyDayId) or 0
 					if type(saved.DailyQuests) == "table" then
-						for qId, qVal in pairs(saved.DailyQuests) do
+						for qId, qVal in pairs(saved.DailyQuests :: { [unknown]: unknown }) do
 							if type(qVal) == "table" then
+								local qTbl = qVal :: { [string]: unknown }
 								profile.DailyQuests[tostring(qId)] = {
-									Progress = tonumber(qVal.Progress) or 0,
-									Claimed = qVal.Claimed == true,
+									Progress = tonumber(qTbl.Progress) or 0,
+									Claimed = qTbl.Claimed == true,
 								}
 							end
 						end
 					end
 					if type(saved.ProcessedReceipts) == "table" then
-						for _, rId in ipairs(saved.ProcessedReceipts) do
+						for _, rId in ipairs(saved.ProcessedReceipts :: { unknown }) do
 							if type(rId) == "string" then
 								table.insert(profile.ProcessedReceipts, rId)
 							end
@@ -5028,8 +5115,11 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile?
 		end
 	end
 
-	-- Nếu người chơi đã thoát phòng trong lúc chờ GetAsync thì hủy ngay để tránh rò rỉ bộ nhớ!
+	loadingPlayers[player] = nil
+
+	-- Nếu người chơi đã thoát phòng trong lúc chờ UpdateAsync thì hủy ngay để tránh rò rỉ bộ nhớ!
 	if player.Parent ~= Players then
+		lockOwned[player] = nil
 		return nil
 	end
 
@@ -5038,6 +5128,14 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile?
 	updateLeaderstats(player, profile)
 	DataManager.SyncMetaToClient(player)
 	return profile
+end
+
+function DataManager.IsLoading(player: Player): boolean
+	return loadingPlayers[player] == true
+end
+
+function DataManager.IsReady(player: Player): boolean
+	return sessionProfiles[player] ~= nil and (lockOwned[player] == true or IS_STUDIO)
 end
 
 function DataManager.SyncMetaToClient(player: Player)
@@ -5067,13 +5165,13 @@ function DataManager.SyncMetaToClient(player: Player)
 	})
 end
 
-function DataManager.SavePlayer(player: Player): boolean
+function DataManager.SavePlayer(player: Player, releaseLock: boolean?): boolean
 	local profile = sessionProfiles[player]
 	if not profile or not playerStore then
 		return true
 	end
-	if not profile.LoadedFromStore then
-		warn("[DataManager] Bo qua SetAsync cho " .. player.Name .. " vi GetAsync ban dau chua thanh cong (bao ve du lieu cu).")
+	if not profile.LoadedFromStore or not lockOwned[player] then
+		warn("[DataManager] Bo qua SavePlayer cho " .. player.Name .. " vi chua giu SessionLock (bao ve du lieu cu).")
 		return false
 	end
 
@@ -5087,11 +5185,12 @@ function DataManager.SavePlayer(player: Player): boolean
 	end
 	savingInProgress[player] = true
 
-	local storeRef = playerStore
+	local storeRef = playerStore :: GlobalDataStore
 	local key = "Player_" .. tostring(player.UserId)
-	local payload: { [string]: any } = {
+	local payload: { [string]: unknown } = {
 		SchemaVersion = DATA_SCHEMA_VERSION,
 		LastSavedUtc = os.time(),
+		SessionLock = if releaseLock == true then nil else { jobId = CURRENT_JOB_ID, lockedAt = os.time() },
 		GoldTickets = profile.GoldTickets,
 		BestDistanceKm = profile.BestDistanceKm,
 		BestVictoryTimeSec = profile.BestVictoryTimeSec,
@@ -5117,11 +5216,26 @@ function DataManager.SavePlayer(player: Player): boolean
 
 	-- Dùng UpdateAsync hợp nhất an toàn quyền sở hữu & biên lai Robux để chống mất dữ liệu khi đổi server nhanh
 	local savedOk = false
+	local lockStolen = false
 	for _ = 1, 3 do
 		local ok = pcall(function()
-			storeRef:UpdateAsync(key, function(oldData: any)
-				if type(oldData) ~= "table" then
+			storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
+				lockStolen = false
+				local nowSec = os.time()
+				if type(oldRaw) ~= "table" then
+					payload.SessionLock = if releaseLock == true then nil else { jobId = CURRENT_JOB_ID, lockedAt = nowSec }
 					return payload
+				end
+				local oldData = oldRaw :: { [string]: unknown }
+				local oldLock = oldData.SessionLock
+				if type(oldLock) == "table" then
+					local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
+					local lockJob = if type(lockTbl.jobId) == "string" then lockTbl.jobId else ""
+					local lockedAt = if type(lockTbl.lockedAt) == "number" then lockTbl.lockedAt else 0
+					if lockJob ~= "" and lockJob ~= CURRENT_JOB_ID and (nowSec - lockedAt) < SESSION_LOCK_TTL_SEC then
+						lockStolen = true
+						return nil
+					end
 				end
 
 				payload.BestDistanceKm = math.max(tonumber(oldData.BestDistanceKm) or 0, profile.BestDistanceKm)
@@ -5139,35 +5253,36 @@ function DataManager.SavePlayer(player: Player): boolean
 					profile.UVHeadlightOwned = true
 				end
 				if type(oldData.UnlockedClasses) == "table" then
-					for clsId, val in pairs(oldData.UnlockedClasses) do
+					for clsId, val in pairs(oldData.UnlockedClasses :: { [unknown]: unknown }) do
 						if val == true then
 							profile.UnlockedClasses[tostring(clsId)] = true
 						end
 					end
 				end
 				if type(oldData.UnlockedBusSkins) == "table" then
-					for skinId, val in pairs(oldData.UnlockedBusSkins) do
+					for skinId, val in pairs(oldData.UnlockedBusSkins :: { [unknown]: unknown }) do
 						if val == true then
 							profile.UnlockedBusSkins[tostring(skinId)] = true
 						end
 					end
 				end
 				if type(oldData.BusUpgrades) == "table" then
+					local oldUpgrades = oldData.BusUpgrades :: { [string]: unknown }
 					for upgId, upgSpec in pairs(GameConfig.BUS_UPGRADES) do
-						local oldLvl = tonumber(oldData.BusUpgrades[upgId]) or 0
+						local oldLvl = tonumber(oldUpgrades[upgId]) or 0
 						local curLvl = profile.BusUpgrades[upgId] or 0
 						profile.BusUpgrades[upgId] = math.clamp(math.max(oldLvl, curLvl), 0, upgSpec.MaxLevel)
 					end
 				end
 				if type(oldData.UnlockedAchievements) == "table" then
-					for achId, val in pairs(oldData.UnlockedAchievements) do
+					for achId, val in pairs(oldData.UnlockedAchievements :: { [unknown]: unknown }) do
 						if val == true then
 							profile.UnlockedAchievements[tostring(achId)] = true
 						end
 					end
 				end
 				if type(oldData.LifetimeStats) == "table" then
-					for statKey, rawVal in pairs(oldData.LifetimeStats) do
+					for statKey, rawVal in pairs(oldData.LifetimeStats :: { [unknown]: unknown }) do
 						local oldVal = tonumber(rawVal) or 0
 						local keyStr = tostring(statKey)
 						local curVal = profile.LifetimeStats[keyStr] or 0
@@ -5175,14 +5290,14 @@ function DataManager.SavePlayer(player: Player): boolean
 					end
 				end
 				if type(oldData.RedeemedCodes) == "table" then
-					for codeKey, val in pairs(oldData.RedeemedCodes) do
+					for codeKey, val in pairs(oldData.RedeemedCodes :: { [unknown]: unknown }) do
 						if val == true then
 							profile.RedeemedCodes[tostring(codeKey)] = true
 						end
 					end
 				end
 				if type(oldData.ProcessedReceipts) == "table" then
-					for _, oldReceipt in ipairs(oldData.ProcessedReceipts) do
+					for _, oldReceipt in ipairs(oldData.ProcessedReceipts :: { unknown }) do
 						if type(oldReceipt) == "string" and not table.find(profile.ProcessedReceipts, oldReceipt) then
 							table.insert(profile.ProcessedReceipts, oldReceipt)
 						end
@@ -5199,9 +5314,15 @@ function DataManager.SavePlayer(player: Player): boolean
 				payload.LifetimeStats = profile.LifetimeStats
 				payload.RedeemedCodes = profile.RedeemedCodes
 				payload.ProcessedReceipts = profile.ProcessedReceipts
+				payload.SessionLock = if releaseLock == true then nil else { jobId = CURRENT_JOB_ID, lockedAt = nowSec }
 				return payload
 			end)
 		end)
+		if lockStolen then
+			lockOwned[player] = false
+			savedOk = false
+			break
+		end
 		if ok then
 			savedOk = true
 			break
@@ -5389,9 +5510,11 @@ function DataManager.ResetRunStateForAll()
 end
 
 function DataManager.CleanupPlayer(player: Player)
-	DataManager.SavePlayer(player)
+	DataManager.SavePlayer(player, true)
 	sessionProfiles[player] = nil
 	savingInProgress[player] = nil
+	lockOwned[player] = nil
+	loadingPlayers[player] = nil
 end
 
 function DataManager.Init()
@@ -5399,7 +5522,7 @@ function DataManager.Init()
 		while true do
 			task.wait(120)
 			for _, player in ipairs(Players:GetPlayers()) do
-				task.spawn(DataManager.SavePlayer, player)
+				task.spawn(DataManager.SavePlayer, player, false)
 			end
 		end
 	end)
@@ -5409,7 +5532,7 @@ function DataManager.Init()
 		local remaining = #list
 		for _, player in ipairs(list) do
 			task.spawn(function()
-				DataManager.SavePlayer(player)
+				DataManager.SavePlayer(player, true)
 				remaining -= 1
 			end)
 		end
@@ -5442,9 +5565,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local DailyQuestManager = require(ServerFolder:WaitForChild("DailyQuestManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local DailyQuestManager = require(script.Parent:WaitForChild("DailyQuestManager"))
 
 local DownedReviveManager = {}
 
@@ -5779,8 +5901,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local MonsterDirector = require(ServerFolder:WaitForChild("MonsterDirector"))
+local MonsterDirector = require(script.Parent:WaitForChild("MonsterDirector"))
 
 local GearManager = {}
 
@@ -6065,7 +6186,7 @@ function GearManager.Init()
 	end)
 
 	local gearRemote = RemotesInit.GetEvent("GearActionRequest")
-	gearRemote.OnServerEvent:Connect(function(player: Player, action: any)
+	gearRemote.OnServerEvent:Connect(function(player: Player, action: unknown)
 		if typeof(action) ~= "string" or player:GetAttribute("IsDowned") == true then
 			return
 		end
@@ -6158,7 +6279,7 @@ function GearManager.Step(dt: number)
 		if plr:GetAttribute("IsDowned") ~= true then
 			local char = plr.Character
 			local flashlight = if char then char:FindFirstChild("UVFlashlight") else nil
-			if flashlight and flashlight:IsA("Tool") and flashlight:GetAttribute("IsLit") == true then
+			if char and flashlight and flashlight:IsA("Tool") and flashlight:GetAttribute("IsLit") == true then
 				local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if root then
 					MonsterDirector.ApplyUVFlashlightBurn(plr, root.Position, root.CFrame.LookVector, tickDt)
@@ -6200,8 +6321,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
 
 local LeaderboardManager = {}
 
@@ -6422,17 +6542,17 @@ function LeaderboardManager.RecordPlayerSpeedrun(player: Player, victoryTimeSec:
 	if RunService:IsStudio() or not speedrunStore then
 		return
 	end
-	local storeRef = speedrunStore
+	local storeRef = speedrunStore :: OrderedDataStore
 	local encodedSec = math.max(1, math.floor(victoryTimeSec + 0.5))
 	local key = "U_" .. tostring(player.UserId)
 	task.spawn(function()
 		pcall(function()
-			storeRef:UpdateAsync(key, function(oldVal: any)
+			storeRef:UpdateAsync(key, function(oldVal: number?): (number, { number }?, {}?)
 				local prev = tonumber(oldVal) or 0
 				if prev <= 0 or encodedSec < prev then
-					return encodedSec
+					return encodedSec, nil, nil
 				end
-				return nil
+				return prev, nil, nil
 			end)
 		end)
 	end)
@@ -6445,17 +6565,17 @@ function LeaderboardManager.RecordPlayerBest(player: Player, bestKm: number)
 	if RunService:IsStudio() or not topDistanceStore then
 		return
 	end
-	local storeRef = topDistanceStore
+	local storeRef = topDistanceStore :: OrderedDataStore
 	local encodedScore = math.floor(bestKm * 10 + 0.5)
 	local key = "U_" .. tostring(player.UserId)
 	task.spawn(function()
 		pcall(function()
-			storeRef:UpdateAsync(key, function(oldVal: any)
+			storeRef:UpdateAsync(key, function(oldVal: number?): (number, { number }?, {}?)
 				local prev = tonumber(oldVal) or 0
 				if encodedScore > prev then
-					return encodedScore
+					return encodedScore, nil, nil
 				end
-				return nil
+				return prev, nil, nil
 			end)
 		end)
 	end)
@@ -6503,7 +6623,7 @@ function LeaderboardManager.RefreshBoard()
 				})
 			end
 		end
-		table.sort(entries, function(a, b)
+		table.sort(entries, function(a: { Name: string, Km: number }, b: { Name: string, Km: number })
 			return a.Km > b.Km
 		end)
 	end
@@ -6548,7 +6668,7 @@ function LeaderboardManager.RefreshBoard()
 					})
 				end
 			end
-			table.sort(speedEntries, function(a, b)
+			table.sort(speedEntries, function(a: { Name: string, Sec: number }, b: { Name: string, Sec: number })
 				return a.Sec < b.Sec
 			end)
 		end
@@ -6594,8 +6714,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local BusController = require(ServerFolder:WaitForChild("BusController"))
+local BusController = require(script.Parent:WaitForChild("BusController"))
 
 local LobbyQueueManager = {}
 
@@ -6817,7 +6936,8 @@ local function launchGateParty(gate: GateState)
 			end
 
 			local teleportOptions = Instance.new("TeleportOptions")
-			teleportOptions.ReservedServerAccessCode = accessCodeOrErr
+			local mutableOpts = (teleportOptions :: unknown) :: { ReservedServerAccessCode: string }
+			mutableOpts.ReservedServerAccessCode = accessCodeOrErr
 
 			local tpOk, tpErr = pcall(function()
 				TeleportService:TeleportAsync(placeId, squad, teleportOptions)
@@ -7106,7 +7226,7 @@ RemotesInit.GetEvent("RecallToBusRequest").OnServerEvent:Connect(function(player
 end)
 
 -- Lưu bền vững tùy chọn cá nhân (Mức Đồ Họa 1-3 & Âm Thanh Môi Trường) vào DataStore
-RemotesInit.GetEvent("UpdateClientSettingsRequest").OnServerEvent:Connect(function(player: Player, settingKey: any, value: any)
+RemotesInit.GetEvent("UpdateClientSettingsRequest").OnServerEvent:Connect(function(player: Player, settingKey: unknown, value: unknown)
 	if typeof(settingKey) ~= "string" then
 		return
 	end
@@ -7136,7 +7256,7 @@ RemotesInit.GetEvent("UpdateClientSettingsRequest").OnServerEvent:Connect(functi
 end)
 
 -- Giao tiếp nhanh Co-op 1 chạm (Quick Chat / Ping trên đầu nhân vật & Banner tổ đội)
-RemotesInit.GetEvent("QuickPingRequest").OnServerEvent:Connect(function(player: Player, pingId: any)
+RemotesInit.GetEvent("QuickPingRequest").OnServerEvent:Connect(function(player: Player, pingId: unknown)
 	if typeof(pingId) ~= "string" then
 		return
 	end
@@ -7217,7 +7337,7 @@ local function refreshFriendBonusesForAll(notifyPlayer: Player?)
 				for _, other in ipairs(playersList) do
 					if other ~= plr and other.Parent == Players and plr.UserId > 0 and other.UserId > 0 then
 						local ok, isFriend = pcall(function()
-							return plr:IsFriendsWith(other.UserId)
+							return plr:IsFriendsWithAsync(other.UserId)
 						end)
 						if ok and isFriend then
 							friendCount += 1
@@ -7384,7 +7504,7 @@ local function buildMvpSummaryLine(): string
 	return "MVP: " .. table.concat(parts, "  |  ")
 end
 
-local function buildBusStateSignature(snap: { [string]: any }): string
+local function buildBusStateSignature(snap: { [string]: unknown } | BusController.BusSnapshot): string
 	return string.format(
 		"%.1f|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d",
 		tonumber(snap.DistanceKm) or 0,
@@ -7754,10 +7874,9 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local BusController = require(ServerFolder:WaitForChild("BusController"))
-local DownedReviveManager = require(ServerFolder:WaitForChild("DownedReviveManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local BusController = require(script.Parent:WaitForChild("BusController"))
+local DownedReviveManager = require(script.Parent:WaitForChild("DownedReviveManager"))
 
 local MonetizationService = {}
 
@@ -7894,8 +8013,8 @@ function MonetizationService.Init()
 		lastShopClick[plr] = nil
 	end)
 
-	selectClassRemote.OnServerEvent:Connect(function(player: Player, classId: any)
-		if typeof(classId) ~= "string" then
+	selectClassRemote.OnServerEvent:Connect(function(player: Player, classId: unknown)
+		if typeof(classId) ~= "string" or not DataManager.IsReady(player) then
 			return
 		end
 		local now = os.clock()
@@ -7961,8 +8080,8 @@ function MonetizationService.Init()
 	end)
 
 	-- Mở khóa & Chọn Sơn Xe Khách bằng Vé Vàng (xác thực hoàn toàn trên Server)
-	selectSkinRemote.OnServerEvent:Connect(function(player: Player, skinId: any)
-		if typeof(skinId) ~= "string" then
+	selectSkinRemote.OnServerEvent:Connect(function(player: Player, skinId: unknown)
+		if typeof(skinId) ~= "string" or not DataManager.IsReady(player) then
 			return
 		end
 		local now = os.clock()
@@ -8030,8 +8149,8 @@ function MonetizationService.Init()
 	end)
 
 	-- Garage Nâng Cấp Xe Khách vĩnh viễn bằng Vé Vàng (Cấp 0 -> 5, 100% Server-Authoritative)
-	upgradeBusRemote.OnServerEvent:Connect(function(player: Player, upgradeId: any)
-		if typeof(upgradeId) ~= "string" then
+	upgradeBusRemote.OnServerEvent:Connect(function(player: Player, upgradeId: unknown)
+		if typeof(upgradeId) ~= "string" or not DataManager.IsReady(player) then
 			return
 		end
 		local now = os.clock()
@@ -8091,8 +8210,8 @@ function MonetizationService.Init()
 	end)
 
 	-- Nhập Giftcode Cộng Đồng (xác thực 100% trên Server, lưu RedeemedCodes vào DataStore)
-	redeemCodeRemote.OnServerEvent:Connect(function(player: Player, rawCode: any)
-		if typeof(rawCode) ~= "string" then
+	redeemCodeRemote.OnServerEvent:Connect(function(player: Player, rawCode: unknown)
+		if typeof(rawCode) ~= "string" or not DataManager.IsReady(player) then
 			return
 		end
 		local now = os.clock()
@@ -8152,8 +8271,8 @@ function MonetizationService.Init()
 		)
 	end)
 
-	purchaseRemote.OnServerEvent:Connect(function(player: Player, category: any, itemKey: any)
-		if typeof(category) ~= "string" or typeof(itemKey) ~= "string" then
+	purchaseRemote.OnServerEvent:Connect(function(player: Player, category: unknown, itemKey: unknown)
+		if typeof(category) ~= "string" or typeof(itemKey) ~= "string" or not DataManager.IsReady(player) then
 			return
 		end
 		local now = os.clock()
@@ -8213,7 +8332,9 @@ function MonetizationService.Init()
 			if itemKey == "EmergencySupplyDrop" and snap then
 				local maxFuel = tonumber(snap.MaxFuel) or GameConfig.BUS.MaxFuel
 				local maxBattery = tonumber(snap.MaxBattery) or GameConfig.BUS.MaxBattery
-				if snap.GameEnded or (snap.Fuel >= (maxFuel - 1) and snap.Battery >= (maxBattery - 1)) then
+				local curFuel = tonumber(snap.Fuel) or 0
+				local curBattery = tonumber(snap.Battery) or 0
+				if snap.GameEnded == true or (curFuel >= (maxFuel - 1) and curBattery >= (maxBattery - 1)) then
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
 						"Xe đang đầy Xăng & Ắc-Quy tối đa (hoặc đang nghỉ chuyển chuyến), chưa cần tiếp tế!",
@@ -8222,7 +8343,7 @@ function MonetizationService.Init()
 					return
 				end
 			elseif itemKey == "ReviveSelfOrTeam" then
-				if (snap and snap.GameEnded) or not DownedReviveManager.NeedsTeamReviveOrHeal() then
+				if (snap and snap.GameEnded == true) or not DownedReviveManager.NeedsTeamReviveOrHeal() then
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
 						"Toàn đội đang khỏe mạnh, chưa cần dùng gói Hồi Sinh!",
@@ -8261,8 +8382,16 @@ function MonetizationService.Init()
 
 	MarketplaceService.ProcessReceipt = function(receiptInfo)
 		local buyer = Players:GetPlayerByUserId(receiptInfo.PlayerId)
-		local buyerProfile = if buyer then DataManager.GetProfile(buyer) else nil
-		if not buyer or not buyerProfile or not buyerProfile.LoadedFromStore then
+		if not buyer then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		local waited = 0.0
+		while buyer.Parent == Players and DataManager.IsLoading(buyer) and waited < 10.0 do
+			task.wait(0.25)
+			waited += 0.25
+		end
+		local buyerProfile = DataManager.GetProfile(buyer)
+		if buyer.Parent ~= Players or not buyerProfile or not buyerProfile.LoadedFromStore or not DataManager.IsReady(buyer) then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 
@@ -8325,11 +8454,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local BusController = require(ServerFolder:WaitForChild("BusController"))
-local DownedReviveManager = require(ServerFolder:WaitForChild("DownedReviveManager"))
-local DailyQuestManager = require(ServerFolder:WaitForChild("DailyQuestManager"))
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
+local BusController = require(script.Parent:WaitForChild("BusController"))
+local DownedReviveManager = require(script.Parent:WaitForChild("DownedReviveManager"))
+local DailyQuestManager = require(script.Parent:WaitForChild("DailyQuestManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
 
 local MonsterDirector = {}
 
@@ -8354,7 +8482,7 @@ type ActiveMonster = {
 	Phase2Triggered: boolean,
 }
 
-local monsterFolder: Folder = nil :: any
+local monsterFolder: Folder? = nil
 local activeMonsters: { ActiveMonster } = {}
 local lastPlayerMeleeHit: { [Player]: number } = {}
 local spawnAccumulator = 0
@@ -8975,17 +9103,17 @@ function MonsterDirector.Init()
 	MonsterDirector.ResetAll()
 end
 
-function MonsterDirector.Step(dt: number, providedSnap: { [string]: any }?)
+function MonsterDirector.Step(dt: number, providedSnap: BusController.BusSnapshot?)
 	local snap = providedSnap or BusController.GetSnapshot()
 	if not snap or snap.GameEnded then
 		return
 	end
 
-	local busPos: Vector3 = snap.BusPosition
-	local distanceKm: number = snap.DistanceKm
-	local headlightsOn: boolean = snap.HeadlightsOn
-	local inDarkTunnel: boolean = snap.InDarkTunnel == true
-	local inStormBridge: boolean = snap.InStormBridge == true
+	local busPos = snap.BusPosition
+	local distanceKm = snap.DistanceKm
+	local headlightsOn = snap.HeadlightsOn
+	local inDarkTunnel = snap.InDarkTunnel
+	local inStormBridge = snap.InStormBridge
 
 	-- Phục kích trong Hầm Tối Đen: nếu tài xế tắt đèn pha quá 3.5s trong hầm, Kẻ Bám Kính lao ra!
 	if inDarkTunnel and not headlightsOn then
@@ -9223,7 +9351,21 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 
 local WorldBuilder = {}
 
-local function createPart(props: { [string]: any }): Part
+type PartProps = {
+	Anchored: boolean?,
+	CanCollide: boolean?,
+	Material: Enum.Material?,
+	Color: Color3?,
+	Size: Vector3?,
+	CFrame: CFrame?,
+	Position: Vector3?,
+	Transparency: number?,
+	Shape: Enum.PartType?,
+	Name: string?,
+	Parent: Instance?,
+}
+
+local function createPart(props: PartProps): Part
 	local part = Instance.new("Part")
 	part.Anchored = if props.Anchored ~= nil then props.Anchored else true
 	part.CanCollide = if props.CanCollide ~= nil then props.CanCollide else true
@@ -9254,7 +9396,7 @@ local function weldToChassis(chassis: BasePart, part: BasePart)
 	weld.Parent = part
 end
 
-local function createBusDecorPart(busModel: Model, chassis: BasePart, props: { [string]: any }): Part
+local function createBusDecorPart(busModel: Model, chassis: BasePart, props: PartProps): Part
 	props.Anchored = false
 	props.CanCollide = false
 	props.Parent = busModel
@@ -11453,7 +11595,7 @@ task.spawn(function()
 	end
 end)
 
-RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [string]: any })
+RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [string]: unknown })
 	currentBusSpeed = tonumber(snap.Speed) or 0
 	currentDistanceKm = tonumber(snap.DistanceKm) or 0
 	local nextGameEnded = snap.GameEnded == true
@@ -11496,7 +11638,7 @@ RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [s
 	end
 end)
 
-RemotesInit.GetEvent("ClientFeedbackFX").OnClientEvent:Connect(function(fxType: any, rawPower: any)
+RemotesInit.GetEvent("ClientFeedbackFX").OnClientEvent:Connect(function(fxType: unknown, rawPower: unknown)
 	if typeof(fxType) ~= "string" then
 		return
 	end
@@ -11531,7 +11673,7 @@ end)
 
 Workspace.ChildAdded:Connect(function(child: Instance)
 	if child.Name == "NightBus" then
-		task.defer(refreshCachedBusMotors)
+		task.defer(refreshCachedBusMotors, true)
 	end
 end)
 refreshCachedBusMotors()
@@ -12230,7 +12372,9 @@ local function addModalRow(labelText: string, color: Color3, onClick: () -> ()):
 	b.Text = labelText
 	b.Parent = scrollList
 	addCorner(b, 8)
-	b.Activated:Connect(onClick)
+	b.Activated:Connect(function()
+		onClick()
+	end)
 	return b
 end
 
@@ -13119,7 +13263,7 @@ local function bindWindowArmorListeners()
 end
 
 -- 8. Cập nhật dữ liệu thời gian thực từ Server
-RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [string]: any })
+RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [string]: unknown })
 	local distanceKm = if typeof(snap.DistanceKm) == "number" then snap.DistanceKm else 0
 	local targetKm = if typeof(snap.TargetKm) == "number" then snap.TargetKm else GameConfig.TARGET_DISTANCE_KM
 	local speed = if typeof(snap.Speed) == "number" then snap.Speed else 0
@@ -13268,7 +13412,7 @@ RemotesInit.GetEvent("GameBannerAlert").OnClientEvent:Connect(function(message: 
 end)
 
 -- Đồng bộ Vé Vàng, trạng thái Class, Sơn Xe & cài đặt cá nhân từ Server
-RemotesInit.GetEvent("PlayerMetaUpdate").OnClientEvent:Connect(function(meta: { [string]: any })
+RemotesInit.GetEvent("PlayerMetaUpdate").OnClientEvent:Connect(function(meta: { [string]: unknown })
 	if not settingsHydratedFromServer then
 		settingsHydratedFromServer = true
 		if typeof(meta.GraphicsQuality) == "number" then
@@ -13289,15 +13433,15 @@ RemotesInit.GetEvent("PlayerMetaUpdate").OnClientEvent:Connect(function(meta: { 
 	end
 	local goldTickets = if typeof(meta.GoldTickets) == "number" then meta.GoldTickets else 0
 	local selectedClass = if typeof(meta.SelectedClass) == "string" then meta.SelectedClass else "Driver"
-	local unlockedClasses = if typeof(meta.UnlockedClasses) == "table" then meta.UnlockedClasses else {}
+	local unlockedClasses: { [string]: boolean } = if typeof(meta.UnlockedClasses) == "table" then meta.UnlockedClasses :: { [string]: boolean } else {}
 	local selectedSkin = if typeof(meta.SelectedBusSkin) == "string" then meta.SelectedBusSkin else "ClassicYellow"
-	local unlockedSkins = if typeof(meta.UnlockedBusSkins) == "table" then meta.UnlockedBusSkins else {}
+	local unlockedSkins: { [string]: boolean } = if typeof(meta.UnlockedBusSkins) == "table" then meta.UnlockedBusSkins :: { [string]: boolean } else {}
 	local loginStreak = if typeof(meta.LoginStreak) == "number" then math.floor(meta.LoginStreak) else 1
 	local friendCount = if typeof(meta.FriendCount) == "number" then math.floor(meta.FriendCount) else 0
-	local dailyQuests = if typeof(meta.DailyQuests) == "table" then meta.DailyQuests else {}
-	local busUpgrades = if typeof(meta.BusUpgrades) == "table" then meta.BusUpgrades else {}
-	local unlockedAchievements = if typeof(meta.UnlockedAchievements) == "table" then meta.UnlockedAchievements else {}
-	local lifetimeStats = if typeof(meta.LifetimeStats) == "table" then meta.LifetimeStats else {}
+	local dailyQuests: { [string]: { Progress: number?, Claimed: boolean? } } = if typeof(meta.DailyQuests) == "table" then meta.DailyQuests :: { [string]: { Progress: number?, Claimed: boolean? } } else {}
+	local busUpgrades: { [string]: number } = if typeof(meta.BusUpgrades) == "table" then meta.BusUpgrades :: { [string]: number } else {}
+	local unlockedAchievements: { [string]: boolean } = if typeof(meta.UnlockedAchievements) == "table" then meta.UnlockedAchievements :: { [string]: boolean } else {}
+	local lifetimeStats: { [string]: number } = if typeof(meta.LifetimeStats) == "table" then meta.LifetimeStats :: { [string]: number } else {}
 	local bestVictoryTimeSec = if typeof(meta.BestVictoryTimeSec) == "number" then math.floor(meta.BestVictoryTimeSec) else 0
 
 	local friendPct = math.min(
@@ -13446,7 +13590,7 @@ end)
 
 -- Bảng Tổng Kết Chuyến Xe (hiện trong thời gian nghỉ & tự động đóng khi chuyến mới bắt đầu)
 local summaryToken = 0
-RemotesInit.GetEvent("ExpeditionSummaryUpdate").OnClientEvent:Connect(function(payload: { [string]: any })
+RemotesInit.GetEvent("ExpeditionSummaryUpdate").OnClientEvent:Connect(function(payload: { [string]: unknown })
 	summaryToken += 1
 	local myToken = summaryToken
 

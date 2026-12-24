@@ -5,13 +5,13 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local analyticsService: any = nil
+local analyticsService: AnalyticsService? = nil
 do
 	local ok, svc = pcall(function()
 		return game:GetService("AnalyticsService")
 	end)
 	if ok and svc then
-		analyticsService = svc
+		analyticsService = svc :: AnalyticsService
 	end
 end
 
@@ -39,7 +39,7 @@ function AnalyticsManager.LogOnboardingStep(player: Player, step: number, stepNa
 		return
 	end
 
-	local svc = analyticsService
+	local svc = analyticsService :: AnalyticsService
 	pcall(function()
 		svc:LogOnboardingFunnelStepEvent(player, step, stepName)
 	end)
@@ -66,7 +66,7 @@ function AnalyticsManager.LogEconomyFlow(
 		return
 	end
 
-	local svc = analyticsService
+	local svc = analyticsService :: AnalyticsService
 	local txType = transactionType or (if isSource then "Gameplay" else "Shop")
 	pcall(function()
 		local flowEnum = if isSource

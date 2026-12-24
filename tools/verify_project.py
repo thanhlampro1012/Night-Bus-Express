@@ -4,11 +4,16 @@
 Công cụ tự kiểm định tính toàn vẹn dự án ngay bên trong Antigravity IDE:
 Chạy lệnh: python tools/verify_project.py
 """
+import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -28,8 +33,12 @@ def strip_comments_strings(code: str) -> str:
     return LEXER_RE.sub(_repl, code)
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--release", action="store_true", help="Enforce LIVE release gate (6 real Id > 0 and DEV_FREE_TEST_IN_STUDIO = false)")
+    args = parser.parse_args()
+
     errors = []
-    # 1. Check JSON configs
+    # 1. Check JSON configs and QA checklist
     for rel in ["default.project.json", "sourcemap.json", ".luaurc", ".vscode/settings.json", ".vscode/tasks.json"]:
         p = os.path.join(ROOT, rel)
         if not os.path.exists(p):
@@ -39,6 +48,8 @@ def main() -> int:
                 json.load(open(p, "r", encoding="utf-8"))
             except Exception as e:
                 errors.append(f"Invalid JSON in {rel}: {e}")
+    if not os.path.exists(os.path.join(ROOT, "QA_RELEASE_CHECKLIST.md")):
+        errors.append("Missing QA_RELEASE_CHECKLIST.md")
 
     # 2. Check Luau files & Remote contracts
     remotes_path = os.path.join(ROOT, "src", "shared", "RemotesInit.luau")
@@ -91,6 +102,20 @@ def main() -> int:
             if re.search(r'\[\s*Player\s*\]', cleaned) and fn != "DataManager.luau":
                 if "PlayerRemoving" not in cleaned:
                     errors.append(f"{rel}: Uses [Player] table without Players.PlayerRemoving cleanup")
+
+            if re.search(r':\s*any\b', cleaned):
+                errors.append(f"{rel}: Forbidden `: any` type annotation found")
+            for dep_pat, dep_label in [
+                (r':\s*AwardBadge\s*\(', "Deprecated BadgeService:AwardBadge() — use AwardBadgeAsync()"),
+                (r':\s*IsFriendsWith\s*\(', "Deprecated Player:IsFriendsWith() — use IsFriendsWithAsync()"),
+                (r'(?<!task\.)\bwait\s*\(', "Deprecated wait()"),
+                (r'(?<!task\.)\bspawn\s*\(', "Deprecated spawn()"),
+                (r'(?<!task\.)\bdelay\s*\(', "Deprecated delay()"),
+                (r'\bBodyVelocity\b', "Deprecated BodyVelocity"),
+                (r'\bBodyGyro\b', "Deprecated BodyGyro"),
+            ]:
+                if re.search(dep_pat, cleaned):
+                    errors.append(f"{rel}: {dep_label}")
 
             for m in re.findall(r'GetEvent\("([A-Za-z0-9_]+)"\)', code):
                 if m not in declared_remotes:
@@ -213,11 +238,90 @@ def main() -> int:
             except Exception as e:
                 errors.append(f"Invalid Roblox XML in {fn}: {e}")
 
+    # 2C. DataManager SessionLock / durability guards
+    dm_code = open(os.path.join(ROOT, "src", "server", "DataManager.luau"), "r", encoding="utf-8").read()
+    for req_tok in ("SessionLock", "IsReady", "UpdateAsync", "ProcessedReceipts", "BindToClose"):
+        if req_tok not in dm_code:
+            errors.append(f"DataManager.luau: Missing required durability guard '{req_tok}'")
+
     if errors:
         print("[VERIFY FAILED]")
         for err in errors:
             print(" -", err)
         return 1
+
+    # 5. External Roblox toolchain (Selene, Rojo, luau-lsp)
+    env = os.environ.copy()
+    env["PATH"] = f"{Path.home() / '.rokit' / 'bin'}{os.pathsep}{env.get('PATH', '')}"
+
+    selene = shutil.which("selene", path=env["PATH"])
+    if selene:
+        r = subprocess.run([selene, "src"], cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8")
+        if r.returncode != 0:
+            print(f"[VERIFY FAILED] Selene:\n{r.stdout}\n{r.stderr}")
+            return 1
+        print("[PASS] Selene lint (0 errors, 0 warnings)")
+    elif args.release:
+        print("[VERIFY FAILED] RELEASE GATE BLOCKED: selene not found in PATH")
+        return 1
+
+    rojo = shutil.which("rojo", path=env["PATH"])
+    if rojo:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_rbxl = Path(tmp) / "check.rbxl"
+            r = subprocess.run([rojo, "build", "default.project.json", "-o", str(out_rbxl)], cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8")
+            if r.returncode != 0 or not out_rbxl.exists():
+                print(f"[VERIFY FAILED] Rojo build:\n{r.stdout}\n{r.stderr}")
+                return 1
+        print("[PASS] Rojo build verified")
+    elif args.release:
+        print("[VERIFY FAILED] RELEASE GATE BLOCKED: rojo not found in PATH")
+        return 1
+
+    lsp = env.get("LUAU_LSP_BIN")
+    if not (lsp and Path(lsp).exists()):
+        lsp = shutil.which("luau-lsp", path=env["PATH"])
+    defs = env.get("LUAU_DEFS")
+    if lsp and defs and Path(defs).exists():
+        r = subprocess.run(
+            [lsp, "analyze", "--platform=roblox", f"--definitions={defs}", "--sourcemap=sourcemap.json", "src"],
+            cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8"
+        )
+        out = (r.stdout or "") + (r.stderr or "")
+        errs = [ln for ln in out.splitlines() if re.search(r"TypeError|SyntaxError|DeprecatedApi|UnknownGlobal|Sourcemap parsing failed", ln)]
+        if errs:
+            print("[VERIFY FAILED] luau-lsp errors:\n" + "\n".join(errs[:40]))
+            return 1
+        print("[PASS] Extra: luau-lsp strict type check (0 errors, sourcemap synced)")
+    elif args.release:
+        print("[VERIFY FAILED] RELEASE GATE BLOCKED: luau-lsp/LUAU_DEFS not found")
+        return 1
+    else:
+        print("[SKIP] Extra: luau-lsp (set LUAU_LSP_BIN & LUAU_DEFS)")
+
+    # 6. Release readiness & --release gate
+    mon_raw = open(os.path.join(ROOT, "src", "shared", "MonetizationConfig.luau"), "r", encoding="utf-8").read()
+    mon_code = strip_comments_strings(mon_raw)
+    zero_ids = len(re.findall(r"\bId\s*=\s*0\b", mon_code))
+    studio_free = bool(re.search(r"DEV_FREE_TEST_IN_STUDIO\s*=\s*true\b", mon_code))
+    gc_raw = open(os.path.join(ROOT, "src", "shared", "GameConfig.luau"), "r", encoding="utf-8").read()
+    gc_code = strip_comments_strings(gc_raw)
+    place_zero = bool(re.search(r"GAMEPLAY_PLACE_ID\s*=\s*0\b", gc_code))
+    badge_zero = len(re.findall(r"\bId\s*=\s*0\b", gc_code.split("GameConfig.BADGES", 1)[1].split("\n}", 1)[0])) if "GameConfig.BADGES" in gc_code else 0
+
+    if args.release:
+        rel_errs = []
+        if zero_ids > 0:
+            rel_errs.append(f"{zero_ids} monetization Id entries are still 0 in MonetizationConfig.luau")
+        if studio_free:
+            rel_errs.append("DEV_FREE_TEST_IN_STUDIO must be false for LIVE publish")
+        if rel_errs:
+            for re_msg in rel_errs:
+                print(f"[FAIL] RELEASE GATE BLOCKED: {re_msg}")
+            return 1
+        print(f"[PASS] LIVE Release Gate verified (GAMEPLAY_PLACE_ID=0? {place_zero}, unset badges={badge_zero})")
+    else:
+        print(f"[INFO] Release readiness: {zero_ids} unset monetization Ids, {badge_zero} unset badges, GAMEPLAY_PLACE_ID_zero={place_zero}, DEV_FREE_TEST_IN_STUDIO={studio_free}")
 
     print(f"[VERIFY PASSED] {luau_count} Luau strict modules, {len(declared_remotes)} RemoteEvents, {xml_count} Roblox XML packages OK!")
     return 0

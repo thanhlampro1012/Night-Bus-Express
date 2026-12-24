@@ -7,6 +7,20 @@ local MonetizationConfig = {}
 
 MonetizationConfig.DEV_FREE_TEST_IN_STUDIO = true
 
+export type GamepassSpec = {
+	Id: number,
+	DisplayName: string,
+	PriceRobux: number,
+	Description: string,
+}
+
+export type ProductSpec = {
+	Id: number,
+	DisplayName: string,
+	PriceRobux: number,
+	RewardAction: string,
+}
+
 MonetizationConfig.GAMEPASSES = {
 	VIP_MechanicClass = {
 		Id = 0,
@@ -26,7 +40,7 @@ MonetizationConfig.GAMEPASSES = {
 		PriceRobux = 199,
 		Description = "Nhận x2 Vé Vàng tại mọi cột mốc 10 KM và túi vé nhặt được",
 	},
-}
+} :: { [string]: GamepassSpec }
 
 MonetizationConfig.PRODUCTS = {
 	ReviveSelfOrTeam = {
@@ -47,6 +61,6 @@ MonetizationConfig.PRODUCTS = {
 		PriceRobux = 99,
 		RewardAction = "Grant250Tickets",
 	},
-}
+} :: { [string]: ProductSpec }
 
 return MonetizationConfig

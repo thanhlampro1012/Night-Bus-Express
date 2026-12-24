@@ -6,8 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
 
 local LeaderboardManager = {}
 
@@ -228,17 +227,17 @@ function LeaderboardManager.RecordPlayerSpeedrun(player: Player, victoryTimeSec:
 	if RunService:IsStudio() or not speedrunStore then
 		return
 	end
-	local storeRef = speedrunStore
+	local storeRef = speedrunStore :: OrderedDataStore
 	local encodedSec = math.max(1, math.floor(victoryTimeSec + 0.5))
 	local key = "U_" .. tostring(player.UserId)
 	task.spawn(function()
 		pcall(function()
-			storeRef:UpdateAsync(key, function(oldVal: any)
+			storeRef:UpdateAsync(key, function(oldVal: number?): (number, { number }?, {}?)
 				local prev = tonumber(oldVal) or 0
 				if prev <= 0 or encodedSec < prev then
-					return encodedSec
+					return encodedSec, nil, nil
 				end
-				return nil
+				return prev, nil, nil
 			end)
 		end)
 	end)
@@ -251,17 +250,17 @@ function LeaderboardManager.RecordPlayerBest(player: Player, bestKm: number)
 	if RunService:IsStudio() or not topDistanceStore then
 		return
 	end
-	local storeRef = topDistanceStore
+	local storeRef = topDistanceStore :: OrderedDataStore
 	local encodedScore = math.floor(bestKm * 10 + 0.5)
 	local key = "U_" .. tostring(player.UserId)
 	task.spawn(function()
 		pcall(function()
-			storeRef:UpdateAsync(key, function(oldVal: any)
+			storeRef:UpdateAsync(key, function(oldVal: number?): (number, { number }?, {}?)
 				local prev = tonumber(oldVal) or 0
 				if encodedScore > prev then
-					return encodedScore
+					return encodedScore, nil, nil
 				end
-				return nil
+				return prev, nil, nil
 			end)
 		end)
 	end)
@@ -309,7 +308,7 @@ function LeaderboardManager.RefreshBoard()
 				})
 			end
 		end
-		table.sort(entries, function(a, b)
+		table.sort(entries, function(a: { Name: string, Km: number }, b: { Name: string, Km: number })
 			return a.Km > b.Km
 		end)
 	end
@@ -354,7 +353,7 @@ function LeaderboardManager.RefreshBoard()
 					})
 				end
 			end
-			table.sort(speedEntries, function(a, b)
+			table.sort(speedEntries, function(a: { Name: string, Sec: number }, b: { Name: string, Sec: number })
 				return a.Sec < b.Sec
 			end)
 		end

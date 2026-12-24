@@ -11,7 +11,21 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 
 local WorldBuilder = {}
 
-local function createPart(props: { [string]: any }): Part
+type PartProps = {
+	Anchored: boolean?,
+	CanCollide: boolean?,
+	Material: Enum.Material?,
+	Color: Color3?,
+	Size: Vector3?,
+	CFrame: CFrame?,
+	Position: Vector3?,
+	Transparency: number?,
+	Shape: Enum.PartType?,
+	Name: string?,
+	Parent: Instance?,
+}
+
+local function createPart(props: PartProps): Part
 	local part = Instance.new("Part")
 	part.Anchored = if props.Anchored ~= nil then props.Anchored else true
 	part.CanCollide = if props.CanCollide ~= nil then props.CanCollide else true
@@ -42,7 +56,7 @@ local function weldToChassis(chassis: BasePart, part: BasePart)
 	weld.Parent = part
 end
 
-local function createBusDecorPart(busModel: Model, chassis: BasePart, props: { [string]: any }): Part
+local function createBusDecorPart(busModel: Model, chassis: BasePart, props: PartProps): Part
 	props.Anchored = false
 	props.CanCollide = false
 	props.Parent = busModel

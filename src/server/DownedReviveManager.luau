@@ -12,9 +12,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local DailyQuestManager = require(ServerFolder:WaitForChild("DailyQuestManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local DailyQuestManager = require(script.Parent:WaitForChild("DailyQuestManager"))
 
 local DownedReviveManager = {}
 

@@ -9,8 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local MonsterDirector = require(ServerFolder:WaitForChild("MonsterDirector"))
+local MonsterDirector = require(script.Parent:WaitForChild("MonsterDirector"))
 
 local GearManager = {}
 
@@ -295,7 +294,7 @@ function GearManager.Init()
 	end)
 
 	local gearRemote = RemotesInit.GetEvent("GearActionRequest")
-	gearRemote.OnServerEvent:Connect(function(player: Player, action: any)
+	gearRemote.OnServerEvent:Connect(function(player: Player, action: unknown)
 		if typeof(action) ~= "string" or player:GetAttribute("IsDowned") == true then
 			return
 		end
@@ -388,7 +387,7 @@ function GearManager.Step(dt: number)
 		if plr:GetAttribute("IsDowned") ~= true then
 			local char = plr.Character
 			local flashlight = if char then char:FindFirstChild("UVFlashlight") else nil
-			if flashlight and flashlight:IsA("Tool") and flashlight:GetAttribute("IsLit") == true then
+			if char and flashlight and flashlight:IsA("Tool") and flashlight:GetAttribute("IsLit") == true then
 				local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if root then
 					MonsterDirector.ApplyUVFlashlightBurn(plr, root.Position, root.CFrame.LookVector, tickDt)

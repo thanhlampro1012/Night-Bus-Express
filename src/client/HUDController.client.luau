@@ -531,7 +531,9 @@ local function addModalRow(labelText: string, color: Color3, onClick: () -> ()):
 	b.Text = labelText
 	b.Parent = scrollList
 	addCorner(b, 8)
-	b.Activated:Connect(onClick)
+	b.Activated:Connect(function()
+		onClick()
+	end)
 	return b
 end
 
@@ -1420,7 +1422,7 @@ local function bindWindowArmorListeners()
 end
 
 -- 8. Cập nhật dữ liệu thời gian thực từ Server
-RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [string]: any })
+RemotesInit.GetEvent("BusStateUpdate").OnClientEvent:Connect(function(snap: { [string]: unknown })
 	local distanceKm = if typeof(snap.DistanceKm) == "number" then snap.DistanceKm else 0
 	local targetKm = if typeof(snap.TargetKm) == "number" then snap.TargetKm else GameConfig.TARGET_DISTANCE_KM
 	local speed = if typeof(snap.Speed) == "number" then snap.Speed else 0
@@ -1569,7 +1571,7 @@ RemotesInit.GetEvent("GameBannerAlert").OnClientEvent:Connect(function(message: 
 end)
 
 -- Đồng bộ Vé Vàng, trạng thái Class, Sơn Xe & cài đặt cá nhân từ Server
-RemotesInit.GetEvent("PlayerMetaUpdate").OnClientEvent:Connect(function(meta: { [string]: any })
+RemotesInit.GetEvent("PlayerMetaUpdate").OnClientEvent:Connect(function(meta: { [string]: unknown })
 	if not settingsHydratedFromServer then
 		settingsHydratedFromServer = true
 		if typeof(meta.GraphicsQuality) == "number" then
@@ -1590,15 +1592,15 @@ RemotesInit.GetEvent("PlayerMetaUpdate").OnClientEvent:Connect(function(meta: { 
 	end
 	local goldTickets = if typeof(meta.GoldTickets) == "number" then meta.GoldTickets else 0
 	local selectedClass = if typeof(meta.SelectedClass) == "string" then meta.SelectedClass else "Driver"
-	local unlockedClasses = if typeof(meta.UnlockedClasses) == "table" then meta.UnlockedClasses else {}
+	local unlockedClasses: { [string]: boolean } = if typeof(meta.UnlockedClasses) == "table" then meta.UnlockedClasses :: { [string]: boolean } else {}
 	local selectedSkin = if typeof(meta.SelectedBusSkin) == "string" then meta.SelectedBusSkin else "ClassicYellow"
-	local unlockedSkins = if typeof(meta.UnlockedBusSkins) == "table" then meta.UnlockedBusSkins else {}
+	local unlockedSkins: { [string]: boolean } = if typeof(meta.UnlockedBusSkins) == "table" then meta.UnlockedBusSkins :: { [string]: boolean } else {}
 	local loginStreak = if typeof(meta.LoginStreak) == "number" then math.floor(meta.LoginStreak) else 1
 	local friendCount = if typeof(meta.FriendCount) == "number" then math.floor(meta.FriendCount) else 0
-	local dailyQuests = if typeof(meta.DailyQuests) == "table" then meta.DailyQuests else {}
-	local busUpgrades = if typeof(meta.BusUpgrades) == "table" then meta.BusUpgrades else {}
-	local unlockedAchievements = if typeof(meta.UnlockedAchievements) == "table" then meta.UnlockedAchievements else {}
-	local lifetimeStats = if typeof(meta.LifetimeStats) == "table" then meta.LifetimeStats else {}
+	local dailyQuests: { [string]: { Progress: number?, Claimed: boolean? } } = if typeof(meta.DailyQuests) == "table" then meta.DailyQuests :: { [string]: { Progress: number?, Claimed: boolean? } } else {}
+	local busUpgrades: { [string]: number } = if typeof(meta.BusUpgrades) == "table" then meta.BusUpgrades :: { [string]: number } else {}
+	local unlockedAchievements: { [string]: boolean } = if typeof(meta.UnlockedAchievements) == "table" then meta.UnlockedAchievements :: { [string]: boolean } else {}
+	local lifetimeStats: { [string]: number } = if typeof(meta.LifetimeStats) == "table" then meta.LifetimeStats :: { [string]: number } else {}
 	local bestVictoryTimeSec = if typeof(meta.BestVictoryTimeSec) == "number" then math.floor(meta.BestVictoryTimeSec) else 0
 
 	local friendPct = math.min(
@@ -1747,7 +1749,7 @@ end)
 
 -- Bảng Tổng Kết Chuyến Xe (hiện trong thời gian nghỉ & tự động đóng khi chuyến mới bắt đầu)
 local summaryToken = 0
-RemotesInit.GetEvent("ExpeditionSummaryUpdate").OnClientEvent:Connect(function(payload: { [string]: any })
+RemotesInit.GetEvent("ExpeditionSummaryUpdate").OnClientEvent:Connect(function(payload: { [string]: unknown })
 	summaryToken += 1
 	local myToken = summaryToken
 

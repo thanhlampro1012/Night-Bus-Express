@@ -10,8 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
 
 local DailyQuestManager = {}
 
@@ -202,7 +201,7 @@ function DailyQuestManager.AwardBadge(player: Player, badgeKey: string)
 			return
 		end
 		local okAward = pcall(function()
-			BadgeService:AwardBadge(player.UserId, spec.Id)
+			BadgeService:AwardBadgeAsync(player.UserId, spec.Id)
 		end)
 		if okAward and player.Parent == Players then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(

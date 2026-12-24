@@ -13,10 +13,9 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local BusController = require(ServerFolder:WaitForChild("BusController"))
-local DownedReviveManager = require(ServerFolder:WaitForChild("DownedReviveManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local BusController = require(script.Parent:WaitForChild("BusController"))
+local DownedReviveManager = require(script.Parent:WaitForChild("DownedReviveManager"))
 
 local MonetizationService = {}
 
@@ -153,8 +152,8 @@ function MonetizationService.Init()
 		lastShopClick[plr] = nil
 	end)
 
-	selectClassRemote.OnServerEvent:Connect(function(player: Player, classId: any)
-		if typeof(classId) ~= "string" then
+	selectClassRemote.OnServerEvent:Connect(function(player: Player, classId: unknown)
+		if typeof(classId) ~= "string" or not DataManager.IsReady(player) then
 			return
 		end
 		local now = os.clock()
@@ -220,8 +219,8 @@ function MonetizationService.Init()
 	end)
 
 	-- Mở khóa & Chọn Sơn Xe Khách bằng Vé Vàng (xác thực hoàn toàn trên Server)
-	selectSkinRemote.OnServerEvent:Connect(function(player: Player, skinId: any)
-		if typeof(skinId) ~= "string" then
+	selectSkinRemote.OnServerEvent:Connect(function(player: Player, skinId: unknown)
+		if typeof(skinId) ~= "string" or not DataManager.IsReady(player) then
 			return
 		end
 		local now = os.clock()
@@ -289,8 +288,8 @@ function MonetizationService.Init()
 	end)
 
 	-- Garage Nâng Cấp Xe Khách vĩnh viễn bằng Vé Vàng (Cấp 0 -> 5, 100% Server-Authoritative)
-	upgradeBusRemote.OnServerEvent:Connect(function(player: Player, upgradeId: any)
-		if typeof(upgradeId) ~= "string" then
+	upgradeBusRemote.OnServerEvent:Connect(function(player: Player, upgradeId: unknown)
+		if typeof(upgradeId) ~= "string" or not DataManager.IsReady(player) then
 			return
 		end
 		local now = os.clock()
@@ -350,8 +349,8 @@ function MonetizationService.Init()
 	end)
 
 	-- Nhập Giftcode Cộng Đồng (xác thực 100% trên Server, lưu RedeemedCodes vào DataStore)
-	redeemCodeRemote.OnServerEvent:Connect(function(player: Player, rawCode: any)
-		if typeof(rawCode) ~= "string" then
+	redeemCodeRemote.OnServerEvent:Connect(function(player: Player, rawCode: unknown)
+		if typeof(rawCode) ~= "string" or not DataManager.IsReady(player) then
 			return
 		end
 		local now = os.clock()
@@ -411,8 +410,8 @@ function MonetizationService.Init()
 		)
 	end)
 
-	purchaseRemote.OnServerEvent:Connect(function(player: Player, category: any, itemKey: any)
-		if typeof(category) ~= "string" or typeof(itemKey) ~= "string" then
+	purchaseRemote.OnServerEvent:Connect(function(player: Player, category: unknown, itemKey: unknown)
+		if typeof(category) ~= "string" or typeof(itemKey) ~= "string" or not DataManager.IsReady(player) then
 			return
 		end
 		local now = os.clock()
@@ -472,7 +471,9 @@ function MonetizationService.Init()
 			if itemKey == "EmergencySupplyDrop" and snap then
 				local maxFuel = tonumber(snap.MaxFuel) or GameConfig.BUS.MaxFuel
 				local maxBattery = tonumber(snap.MaxBattery) or GameConfig.BUS.MaxBattery
-				if snap.GameEnded or (snap.Fuel >= (maxFuel - 1) and snap.Battery >= (maxBattery - 1)) then
+				local curFuel = tonumber(snap.Fuel) or 0
+				local curBattery = tonumber(snap.Battery) or 0
+				if snap.GameEnded == true or (curFuel >= (maxFuel - 1) and curBattery >= (maxBattery - 1)) then
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
 						"Xe đang đầy Xăng & Ắc-Quy tối đa (hoặc đang nghỉ chuyển chuyến), chưa cần tiếp tế!",
@@ -481,7 +482,7 @@ function MonetizationService.Init()
 					return
 				end
 			elseif itemKey == "ReviveSelfOrTeam" then
-				if (snap and snap.GameEnded) or not DownedReviveManager.NeedsTeamReviveOrHeal() then
+				if (snap and snap.GameEnded == true) or not DownedReviveManager.NeedsTeamReviveOrHeal() then
 					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 						player,
 						"Toàn đội đang khỏe mạnh, chưa cần dùng gói Hồi Sinh!",
@@ -520,8 +521,16 @@ function MonetizationService.Init()
 
 	MarketplaceService.ProcessReceipt = function(receiptInfo)
 		local buyer = Players:GetPlayerByUserId(receiptInfo.PlayerId)
-		local buyerProfile = if buyer then DataManager.GetProfile(buyer) else nil
-		if not buyer or not buyerProfile or not buyerProfile.LoadedFromStore then
+		if not buyer then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		local waited = 0.0
+		while buyer.Parent == Players and DataManager.IsLoading(buyer) and waited < 10.0 do
+			task.wait(0.25)
+			waited += 0.25
+		end
+		local buyerProfile = DataManager.GetProfile(buyer)
+		if buyer.Parent ~= Players or not buyerProfile or not buyerProfile.LoadedFromStore or not DataManager.IsReady(buyer) then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 

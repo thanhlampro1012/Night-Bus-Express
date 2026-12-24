@@ -9,14 +9,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local MonsterDirector = require(ServerFolder:WaitForChild("MonsterDirector"))
-local BusController = require(ServerFolder:WaitForChild("BusController"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local MonsterDirector = require(script.Parent:WaitForChild("MonsterDirector"))
+local BusController = require(script.Parent:WaitForChild("BusController"))
 
 local ChunkAndLootManager = {}
 
-local roadFolder: Folder = nil :: any
+local roadFolder: Folder? = nil
 local activeChunks: { [number]: Model } = {}
 local lastProcessedChunkIdx: number? = nil
 local lastTraderBuyClock: { [Player]: number } = {}

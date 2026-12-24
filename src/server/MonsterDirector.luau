@@ -9,11 +9,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local BusController = require(ServerFolder:WaitForChild("BusController"))
-local DownedReviveManager = require(ServerFolder:WaitForChild("DownedReviveManager"))
-local DailyQuestManager = require(ServerFolder:WaitForChild("DailyQuestManager"))
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
+local BusController = require(script.Parent:WaitForChild("BusController"))
+local DownedReviveManager = require(script.Parent:WaitForChild("DownedReviveManager"))
+local DailyQuestManager = require(script.Parent:WaitForChild("DailyQuestManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
 
 local MonsterDirector = {}
 
@@ -38,7 +37,7 @@ type ActiveMonster = {
 	Phase2Triggered: boolean,
 }
 
-local monsterFolder: Folder = nil :: any
+local monsterFolder: Folder? = nil
 local activeMonsters: { ActiveMonster } = {}
 local lastPlayerMeleeHit: { [Player]: number } = {}
 local spawnAccumulator = 0
@@ -659,17 +658,17 @@ function MonsterDirector.Init()
 	MonsterDirector.ResetAll()
 end
 
-function MonsterDirector.Step(dt: number, providedSnap: { [string]: any }?)
+function MonsterDirector.Step(dt: number, providedSnap: BusController.BusSnapshot?)
 	local snap = providedSnap or BusController.GetSnapshot()
 	if not snap or snap.GameEnded then
 		return
 	end
 
-	local busPos: Vector3 = snap.BusPosition
-	local distanceKm: number = snap.DistanceKm
-	local headlightsOn: boolean = snap.HeadlightsOn
-	local inDarkTunnel: boolean = snap.InDarkTunnel == true
-	local inStormBridge: boolean = snap.InStormBridge == true
+	local busPos = snap.BusPosition
+	local distanceKm = snap.DistanceKm
+	local headlightsOn = snap.HeadlightsOn
+	local inDarkTunnel = snap.InDarkTunnel
+	local inStormBridge = snap.InStormBridge
 
 	-- Phục kích trong Hầm Tối Đen: nếu tài xế tắt đèn pha quá 3.5s trong hầm, Kẻ Bám Kính lao ra!
 	if inDarkTunnel and not headlightsOn then
