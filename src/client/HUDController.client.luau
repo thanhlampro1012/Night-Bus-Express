@@ -1260,6 +1260,7 @@ titleOverlay.Size = UDim2.fromScale(1, 1)
 titleOverlay.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
 titleOverlay.BackgroundTransparency = 0.28
 titleOverlay.BorderSizePixel = 0
+titleOverlay.Active = true
 titleOverlay.ZIndex = 60
 titleOverlay.Parent = screenGui
 

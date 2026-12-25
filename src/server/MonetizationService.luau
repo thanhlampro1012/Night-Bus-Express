@@ -452,7 +452,12 @@ function MonetizationService.Init()
 			if allowFreeStudioTest then
 				MonetizationService.GrantPassBenefit(player, itemKey)
 			elseif passInfo.Id > 0 then
-				MarketplaceService:PromptGamePassPurchase(player, passInfo.Id)
+				local okPrompt, promptErr = pcall(function()
+					MarketplaceService:PromptGamePassPurchase(player, passInfo.Id)
+				end)
+				if not okPrompt then
+					warn("[MonetizationService] PromptGamePassPurchase failed:", promptErr)
+				end
 			else
 				warn("[MonetizationService] Gamepass chua cau hinh ID that: " .. itemKey)
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
@@ -495,7 +500,12 @@ function MonetizationService.Init()
 			if allowFreeStudioTest then
 				MonetizationService.ExecuteProductReward(player, prodInfo.RewardAction)
 			elseif prodInfo.Id > 0 then
-				MarketplaceService:PromptProductPurchase(player, prodInfo.Id)
+				local okPrompt, promptErr = pcall(function()
+					MarketplaceService:PromptProductPurchase(player, prodInfo.Id)
+				end)
+				if not okPrompt then
+					warn("[MonetizationService] PromptProductPurchase failed:", promptErr)
+				end
 			else
 				warn("[MonetizationService] Developer Product chua cau hinh ID that: " .. itemKey)
 				RemotesInit.GetEvent("GameBannerAlert"):FireClient(

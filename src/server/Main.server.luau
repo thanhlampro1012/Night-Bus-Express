@@ -143,7 +143,7 @@ RemotesInit.GetEvent("UpdateClientSettingsRequest").OnServerEvent:Connect(functi
 	if not profile then
 		return
 	end
-	if settingKey == "GraphicsQuality" and typeof(value) == "number" then
+	if settingKey == "GraphicsQuality" and typeof(value) == "number" and value == value and math.abs(value) < math.huge then
 		local clamped = math.clamp(math.floor(value), 1, 3)
 		profile.GraphicsQuality = clamped
 		profile.LowGraphicsMode = (clamped == 1)
