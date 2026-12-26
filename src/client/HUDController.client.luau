@@ -1462,7 +1462,7 @@ if localPlayer.Character then
 end
 
 UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-	if gameProcessed then
+	if gameProcessed or titleOverlay.Visible then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.F then

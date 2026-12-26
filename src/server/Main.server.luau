@@ -82,12 +82,18 @@ local function teleportSinglePlayerToBus(player: Player, busPos: Vector3)
 end
 
 -- Về Xe Khẩn Cấp (chống bỏ rơi đồng đội ở trạm xa > 90 studs, cooldown 20s)
+local lastRecallAttemptClock: { [Player]: number } = {}
+local charAddedConns: { [Player]: RBXScriptConnection } = {}
 RemotesInit.GetEvent("RecallToBusRequest").OnServerEvent:Connect(function(player: Player)
 	local snap = BusController.GetSnapshot()
 	if not snap or snap.GameEnded or player:GetAttribute("IsDowned") == true then
 		return
 	end
 	local now = os.clock()
+	if lastRecallAttemptClock[player] and (now - lastRecallAttemptClock[player]) < 1.5 then
+		return
+	end
+	lastRecallAttemptClock[player] = now
 	local cd = GameConfig.RECALL_TO_BUS.CooldownSec
 	if lastRecallClock[player] and (now - lastRecallClock[player]) < cd then
 		local remain = math.max(1, math.ceil(cd - (now - lastRecallClock[player])))
@@ -281,6 +287,9 @@ local function onPlayerAdded(player: Player)
 	end
 	AnalyticsManager.LogOnboardingStep(player, 1, "JoinedDepot")
 	MonetizationService.ApplyGamepassPerks(player)
+	if player.Parent ~= Players then
+		return
+	end
 	DailyQuestManager.ProcessPlayerLogin(player)
 	refreshFriendBonusesForAll(player)
 
@@ -310,7 +319,10 @@ local function onPlayerAdded(player: Player)
 		end)
 	end
 
-	player.CharacterAdded:Connect(setupChar)
+	if charAddedConns[player] then
+		charAddedConns[player]:Disconnect()
+	end
+	charAddedConns[player] = player.CharacterAdded:Connect(setupChar)
 	if player.Character then
 		task.spawn(setupChar, player.Character)
 	end
@@ -346,9 +358,14 @@ Players.PlayerRemoving:Connect(function(player)
 		LeaderboardManager.RecordPlayerSpeedrun(player, prof.BestVictoryTimeSec)
 	end
 	DataManager.CleanupPlayer(player)
+	if charAddedConns[player] then
+		charAddedConns[player]:Disconnect()
+		charAddedConns[player] = nil
+	end
 	lastQuickPingClock[player] = nil
 	lastSettingsClickClock[player] = nil
 	lastRecallClock[player] = nil
+	lastRecallAttemptClock[player] = nil
 	speedRecordBrokenBy[player] = nil
 	refreshFriendBonusesForAll(nil)
 end)

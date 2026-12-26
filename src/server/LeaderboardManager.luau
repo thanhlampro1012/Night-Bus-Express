@@ -10,18 +10,21 @@ local DataManager = require(script.Parent:WaitForChild("DataManager"))
 
 local LeaderboardManager = {}
 
+local IS_STUDIO = RunService:IsStudio()
 local ORDERED_STORE_NAME = "NightBus_TopDistance_v1"
 local SPEEDRUN_STORE_NAME = "NightBus_Fastest80KM_v1"
+local EFFECTIVE_ORDERED_NAME = if IS_STUDIO then ORDERED_STORE_NAME .. "_STUDIO" else ORDERED_STORE_NAME
+local EFFECTIVE_SPEEDRUN_NAME = if IS_STUDIO then SPEEDRUN_STORE_NAME .. "_STUDIO" else SPEEDRUN_STORE_NAME
 local REFRESH_INTERVAL_SEC = 60
 local MAX_ROWS = 8
 
 local topDistanceStore: OrderedDataStore? = nil
 local speedrunStore: OrderedDataStore? = nil
 pcall(function()
-	topDistanceStore = DataStoreService:GetOrderedDataStore(ORDERED_STORE_NAME)
+	topDistanceStore = DataStoreService:GetOrderedDataStore(EFFECTIVE_ORDERED_NAME)
 end)
 pcall(function()
-	speedrunStore = DataStoreService:GetOrderedDataStore(SPEEDRUN_STORE_NAME)
+	speedrunStore = DataStoreService:GetOrderedDataStore(EFFECTIVE_SPEEDRUN_NAME)
 end)
 
 local rowLabels: { TextLabel } = {}

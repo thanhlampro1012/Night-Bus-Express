@@ -1007,6 +1007,14 @@ function BusController.Init(busModel: Model)
 		if not root or not busPrimary or (root.Position - busPrimary.Position).Magnitude > 28 then
 			return
 		end
+		if trackedDriverPlayer ~= nil and player ~= trackedDriverPlayer then
+			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+				player,
+				"Chỉ Tài Xế đang ngồi ghế lái mới được bật/tắt đèn pha và bấm phanh còi!",
+				Color3.fromRGB(255, 195, 105)
+			)
+			return
+		end
 
 		if action == "ToggleLights" then
 			if player == trackedDriverPlayer then

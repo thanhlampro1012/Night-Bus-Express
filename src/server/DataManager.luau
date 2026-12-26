@@ -20,6 +20,7 @@ local DataManager = {}
 
 local IS_STUDIO = RunService:IsStudio()
 local DATASTORE_NAME = "NightBus_PlayerData_v2"
+local EFFECTIVE_DATASTORE_NAME = if IS_STUDIO then DATASTORE_NAME .. "_STUDIO" else DATASTORE_NAME
 local DATA_SCHEMA_VERSION = 2
 local SESSION_LOCK_TTL_SEC = 300
 local MAX_SAVED_RECEIPTS = 50
@@ -27,7 +28,7 @@ local CURRENT_JOB_ID = if #game.JobId > 0 then game.JobId else HttpService:Gener
 
 local playerStore: GlobalDataStore? = nil
 pcall(function()
-	playerStore = DataStoreService:GetDataStore(DATASTORE_NAME)
+	playerStore = DataStoreService:GetDataStore(EFFECTIVE_DATASTORE_NAME)
 end)
 
 export type SessionLock = {
@@ -75,8 +76,13 @@ export type PlayerProfile = {
 
 local sessionProfiles: { [Player]: PlayerProfile } = {}
 local savingInProgress: { [Player]: boolean } = {}
+local pendingSaveFlags: { [Player]: boolean } = {}
+local pendingReleaseFlags: { [Player]: boolean } = {}
+local lastSaveSuccess: { [Player]: boolean } = {}
+local closingPlayers: { [Player]: boolean } = {}
 local lockOwned: { [Player]: boolean } = {}
 local loadingPlayers: { [Player]: boolean } = {}
+local activeSaves = 0
 local runTicketMultiplier = 1.0
 
 function DataManager.SetRunTicketMultiplier(mult: number)
@@ -335,8 +341,33 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile?
 
 	loadingPlayers[player] = nil
 
-	-- Nếu người chơi đã thoát phòng trong lúc chờ UpdateAsync thì hủy ngay để tránh rò rỉ bộ nhớ!
+	-- Nếu người chơi đã thoát phòng trong lúc chờ UpdateAsync thì nhả SessionLock ngay để tránh kẹt 300s & rò rỉ bộ nhớ!
 	if player.Parent ~= Players then
+		if lockOwned[player] and playerStore then
+			local storeRef = playerStore :: GlobalDataStore
+			activeSaves += 1
+			task.spawn(function()
+				pcall(function()
+					storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
+						if type(oldRaw) ~= "table" then
+							return nil
+						end
+						local oldTbl = oldRaw :: { [string]: unknown }
+						local oldLock = oldTbl.SessionLock
+						if type(oldLock) == "table" then
+							local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
+							if lockTbl.jobId == CURRENT_JOB_ID then
+								local nextTbl = table.clone(oldTbl)
+								nextTbl.SessionLock = nil
+								return nextTbl
+							end
+						end
+						return nil
+					end)
+				end)
+				activeSaves = math.max(0, activeSaves - 1)
+			end)
+		end
 		lockOwned[player] = nil
 		return nil
 	end
@@ -393,162 +424,202 @@ function DataManager.SavePlayer(player: Player, releaseLock: boolean?): boolean
 		return false
 	end
 
-	-- Chống race condition khi auto-save chạy trùng lúc PlayerRemoving hoặc ProcessReceipt
-	local waitLimit = os.clock() + 4.0
-	while savingInProgress[player] and os.clock() < waitLimit do
-		task.wait(0.05)
+	-- Tuần tự hóa & gom yêu cầu ghi DataStore theo từng người chơi (chống race giữa autosave, ProcessReceipt và PlayerRemoving)
+	if savingInProgress[player] then
+		pendingSaveFlags[player] = true
+		if releaseLock == true then
+			pendingReleaseFlags[player] = true
+		end
+		local waitLimit = os.clock() + (if releaseLock == true then 18.0 else 5.0)
+		while savingInProgress[player] and os.clock() < waitLimit do
+			task.wait(0.05)
+		end
+		return lastSaveSuccess[player] == true
 	end
-	if not sessionProfiles[player] then
-		return true
-	end
+
 	savingInProgress[player] = true
+	pendingSaveFlags[player] = nil
+	pendingReleaseFlags[player] = nil
+	lastSaveSuccess[player] = false
+	activeSaves += 1
 
 	local storeRef = playerStore :: GlobalDataStore
 	local key = "Player_" .. tostring(player.UserId)
-	local payload: { [string]: unknown } = {
-		SchemaVersion = DATA_SCHEMA_VERSION,
-		LastSavedUtc = os.time(),
-		SessionLock = if releaseLock == true then nil else { jobId = CURRENT_JOB_ID, lockedAt = os.time() },
-		GoldTickets = profile.GoldTickets,
-		BestDistanceKm = profile.BestDistanceKm,
-		BestVictoryTimeSec = profile.BestVictoryTimeSec,
-		SelectedClass = profile.SelectedClass,
-		UnlockedClasses = profile.UnlockedClasses,
-		SelectedBusSkin = profile.SelectedBusSkin,
-		UnlockedBusSkins = profile.UnlockedBusSkins,
-		BusUpgrades = profile.BusUpgrades,
-		UnlockedAchievements = profile.UnlockedAchievements,
-		LifetimeStats = profile.LifetimeStats,
-		RedeemedCodes = profile.RedeemedCodes,
-		LoginStreak = profile.LoginStreak,
-		LastLoginDay = profile.LastLoginDay,
-		DailyDayId = profile.DailyDayId,
-		DailyQuests = profile.DailyQuests,
-		DoubleTicketsOwned = profile.DoubleTicketsOwned,
-		UVHeadlightOwned = profile.UVHeadlightOwned,
-		LowGraphicsMode = profile.LowGraphicsMode,
-		GraphicsQuality = profile.GraphicsQuality,
-		AmbientAudioMuted = profile.AmbientAudioMuted,
-		ProcessedReceipts = profile.ProcessedReceipts,
-	}
+	local finalOk = false
 
-	-- Dùng UpdateAsync hợp nhất an toàn quyền sở hữu & biên lai Robux để chống mất dữ liệu khi đổi server nhanh
-	local savedOk = false
-	local lockStolen = false
-	for _ = 1, 3 do
-		local ok = pcall(function()
-			storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
-				lockStolen = false
-				local nowSec = os.time()
-				if type(oldRaw) ~= "table" then
-					payload.SessionLock = if releaseLock == true then nil else { jobId = CURRENT_JOB_ID, lockedAt = nowSec }
+	repeat
+		local shouldRelease = (releaseLock == true) or (pendingReleaseFlags[player] == true)
+		pendingSaveFlags[player] = nil
+		pendingReleaseFlags[player] = nil
+		local curProf = sessionProfiles[player]
+		if not curProf then
+			break
+		end
+
+		local payload: { [string]: unknown } = {
+			SchemaVersion = DATA_SCHEMA_VERSION,
+			LastSavedUtc = os.time(),
+			SessionLock = if shouldRelease then nil else { jobId = CURRENT_JOB_ID, lockedAt = os.time() },
+			GoldTickets = curProf.GoldTickets,
+			BestDistanceKm = curProf.BestDistanceKm,
+			BestVictoryTimeSec = curProf.BestVictoryTimeSec,
+			SelectedClass = curProf.SelectedClass,
+			UnlockedClasses = curProf.UnlockedClasses,
+			SelectedBusSkin = curProf.SelectedBusSkin,
+			UnlockedBusSkins = curProf.UnlockedBusSkins,
+			BusUpgrades = curProf.BusUpgrades,
+			UnlockedAchievements = curProf.UnlockedAchievements,
+			LifetimeStats = curProf.LifetimeStats,
+			RedeemedCodes = curProf.RedeemedCodes,
+			LoginStreak = curProf.LoginStreak,
+			LastLoginDay = curProf.LastLoginDay,
+			DailyDayId = curProf.DailyDayId,
+			DailyQuests = curProf.DailyQuests,
+			DoubleTicketsOwned = curProf.DoubleTicketsOwned,
+			UVHeadlightOwned = curProf.UVHeadlightOwned,
+			LowGraphicsMode = curProf.LowGraphicsMode,
+			GraphicsQuality = curProf.GraphicsQuality,
+			AmbientAudioMuted = curProf.AmbientAudioMuted,
+			ProcessedReceipts = curProf.ProcessedReceipts,
+		}
+
+		-- Dùng UpdateAsync hợp nhất an toàn quyền sở hữu & biên lai Robux để chống mất dữ liệu khi đổi server nhanh
+		finalOk = false
+		local lockStolen = false
+		for _ = 1, 3 do
+			local ok = pcall(function()
+				storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
+					lockStolen = false
+					local nowSec = os.time()
+					if type(oldRaw) ~= "table" then
+						payload.SessionLock = if shouldRelease then nil else { jobId = CURRENT_JOB_ID, lockedAt = nowSec }
+						return payload
+					end
+					local oldData = oldRaw :: { [string]: unknown }
+					local oldLock = oldData.SessionLock
+					if type(oldLock) == "table" then
+						local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
+						local lockJob = if type(lockTbl.jobId) == "string" then lockTbl.jobId else ""
+						local lockedAt = if type(lockTbl.lockedAt) == "number" then lockTbl.lockedAt else 0
+						if lockJob ~= "" and lockJob ~= CURRENT_JOB_ID and (nowSec - lockedAt) < SESSION_LOCK_TTL_SEC then
+							lockStolen = true
+							return nil
+						end
+					end
+
+					payload.BestDistanceKm = math.max(tonumber(oldData.BestDistanceKm) or 0, curProf.BestDistanceKm)
+					local oldBestTime = tonumber(oldData.BestVictoryTimeSec) or 0
+					if oldBestTime > 0 and (curProf.BestVictoryTimeSec <= 0 or oldBestTime < curProf.BestVictoryTimeSec) then
+						curProf.BestVictoryTimeSec = oldBestTime
+					end
+					payload.BestVictoryTimeSec = curProf.BestVictoryTimeSec
+					if oldData.DoubleTicketsOwned == true then
+						payload.DoubleTicketsOwned = true
+						curProf.DoubleTicketsOwned = true
+					end
+					if oldData.UVHeadlightOwned == true then
+						payload.UVHeadlightOwned = true
+						curProf.UVHeadlightOwned = true
+					end
+					if type(oldData.UnlockedClasses) == "table" then
+						for clsId, val in pairs(oldData.UnlockedClasses :: { [unknown]: unknown }) do
+							if val == true then
+								curProf.UnlockedClasses[tostring(clsId)] = true
+							end
+						end
+					end
+					if type(oldData.UnlockedBusSkins) == "table" then
+						for skinId, val in pairs(oldData.UnlockedBusSkins :: { [unknown]: unknown }) do
+							if val == true then
+								curProf.UnlockedBusSkins[tostring(skinId)] = true
+							end
+						end
+					end
+					if type(oldData.BusUpgrades) == "table" then
+						local oldUpgrades = oldData.BusUpgrades :: { [string]: unknown }
+						for upgId, upgSpec in pairs(GameConfig.BUS_UPGRADES) do
+							local oldLvl = tonumber(oldUpgrades[upgId]) or 0
+							local curLvl = curProf.BusUpgrades[upgId] or 0
+							curProf.BusUpgrades[upgId] = math.clamp(math.max(oldLvl, curLvl), 0, upgSpec.MaxLevel)
+						end
+					end
+					if type(oldData.UnlockedAchievements) == "table" then
+						for achId, val in pairs(oldData.UnlockedAchievements :: { [unknown]: unknown }) do
+							if val == true then
+								curProf.UnlockedAchievements[tostring(achId)] = true
+							end
+						end
+					end
+					if type(oldData.LifetimeStats) == "table" then
+						for statKey, rawVal in pairs(oldData.LifetimeStats :: { [unknown]: unknown }) do
+							local oldVal = tonumber(rawVal) or 0
+							local keyStr = tostring(statKey)
+							local curVal = curProf.LifetimeStats[keyStr] or 0
+							curProf.LifetimeStats[keyStr] = math.max(math.floor(oldVal), math.floor(curVal))
+						end
+					end
+					if type(oldData.RedeemedCodes) == "table" then
+						for codeKey, val in pairs(oldData.RedeemedCodes :: { [unknown]: unknown }) do
+							if val == true then
+								curProf.RedeemedCodes[tostring(codeKey)] = true
+							end
+						end
+					end
+					if type(oldData.ProcessedReceipts) == "table" then
+						for _, oldReceipt in ipairs(oldData.ProcessedReceipts :: { unknown }) do
+							if type(oldReceipt) == "string" and not table.find(curProf.ProcessedReceipts, oldReceipt) then
+								table.insert(curProf.ProcessedReceipts, oldReceipt)
+							end
+						end
+						while #curProf.ProcessedReceipts > MAX_SAVED_RECEIPTS do
+							table.remove(curProf.ProcessedReceipts, 1)
+						end
+					end
+
+					payload.UnlockedClasses = curProf.UnlockedClasses
+					payload.UnlockedBusSkins = curProf.UnlockedBusSkins
+					payload.BusUpgrades = curProf.BusUpgrades
+					payload.UnlockedAchievements = curProf.UnlockedAchievements
+					payload.LifetimeStats = curProf.LifetimeStats
+					payload.RedeemedCodes = curProf.RedeemedCodes
+					payload.ProcessedReceipts = curProf.ProcessedReceipts
+					payload.SessionLock = if shouldRelease then nil else { jobId = CURRENT_JOB_ID, lockedAt = nowSec }
 					return payload
-				end
-				local oldData = oldRaw :: { [string]: unknown }
-				local oldLock = oldData.SessionLock
-				if type(oldLock) == "table" then
-					local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
-					local lockJob = if type(lockTbl.jobId) == "string" then lockTbl.jobId else ""
-					local lockedAt = if type(lockTbl.lockedAt) == "number" then lockTbl.lockedAt else 0
-					if lockJob ~= "" and lockJob ~= CURRENT_JOB_ID and (nowSec - lockedAt) < SESSION_LOCK_TTL_SEC then
-						lockStolen = true
-						return nil
-					end
-				end
-
-				payload.BestDistanceKm = math.max(tonumber(oldData.BestDistanceKm) or 0, profile.BestDistanceKm)
-				local oldBestTime = tonumber(oldData.BestVictoryTimeSec) or 0
-				if oldBestTime > 0 and (profile.BestVictoryTimeSec <= 0 or oldBestTime < profile.BestVictoryTimeSec) then
-					profile.BestVictoryTimeSec = oldBestTime
-				end
-				payload.BestVictoryTimeSec = profile.BestVictoryTimeSec
-				if oldData.DoubleTicketsOwned == true then
-					payload.DoubleTicketsOwned = true
-					profile.DoubleTicketsOwned = true
-				end
-				if oldData.UVHeadlightOwned == true then
-					payload.UVHeadlightOwned = true
-					profile.UVHeadlightOwned = true
-				end
-				if type(oldData.UnlockedClasses) == "table" then
-					for clsId, val in pairs(oldData.UnlockedClasses :: { [unknown]: unknown }) do
-						if val == true then
-							profile.UnlockedClasses[tostring(clsId)] = true
-						end
-					end
-				end
-				if type(oldData.UnlockedBusSkins) == "table" then
-					for skinId, val in pairs(oldData.UnlockedBusSkins :: { [unknown]: unknown }) do
-						if val == true then
-							profile.UnlockedBusSkins[tostring(skinId)] = true
-						end
-					end
-				end
-				if type(oldData.BusUpgrades) == "table" then
-					local oldUpgrades = oldData.BusUpgrades :: { [string]: unknown }
-					for upgId, upgSpec in pairs(GameConfig.BUS_UPGRADES) do
-						local oldLvl = tonumber(oldUpgrades[upgId]) or 0
-						local curLvl = profile.BusUpgrades[upgId] or 0
-						profile.BusUpgrades[upgId] = math.clamp(math.max(oldLvl, curLvl), 0, upgSpec.MaxLevel)
-					end
-				end
-				if type(oldData.UnlockedAchievements) == "table" then
-					for achId, val in pairs(oldData.UnlockedAchievements :: { [unknown]: unknown }) do
-						if val == true then
-							profile.UnlockedAchievements[tostring(achId)] = true
-						end
-					end
-				end
-				if type(oldData.LifetimeStats) == "table" then
-					for statKey, rawVal in pairs(oldData.LifetimeStats :: { [unknown]: unknown }) do
-						local oldVal = tonumber(rawVal) or 0
-						local keyStr = tostring(statKey)
-						local curVal = profile.LifetimeStats[keyStr] or 0
-						profile.LifetimeStats[keyStr] = math.max(math.floor(oldVal), math.floor(curVal))
-					end
-				end
-				if type(oldData.RedeemedCodes) == "table" then
-					for codeKey, val in pairs(oldData.RedeemedCodes :: { [unknown]: unknown }) do
-						if val == true then
-							profile.RedeemedCodes[tostring(codeKey)] = true
-						end
-					end
-				end
-				if type(oldData.ProcessedReceipts) == "table" then
-					for _, oldReceipt in ipairs(oldData.ProcessedReceipts :: { unknown }) do
-						if type(oldReceipt) == "string" and not table.find(profile.ProcessedReceipts, oldReceipt) then
-							table.insert(profile.ProcessedReceipts, oldReceipt)
-						end
-					end
-					while #profile.ProcessedReceipts > MAX_SAVED_RECEIPTS do
-						table.remove(profile.ProcessedReceipts, 1)
-					end
-				end
-
-				payload.UnlockedClasses = profile.UnlockedClasses
-				payload.UnlockedBusSkins = profile.UnlockedBusSkins
-				payload.BusUpgrades = profile.BusUpgrades
-				payload.UnlockedAchievements = profile.UnlockedAchievements
-				payload.LifetimeStats = profile.LifetimeStats
-				payload.RedeemedCodes = profile.RedeemedCodes
-				payload.ProcessedReceipts = profile.ProcessedReceipts
-				payload.SessionLock = if releaseLock == true then nil else { jobId = CURRENT_JOB_ID, lockedAt = nowSec }
-				return payload
+				end)
 			end)
-		end)
-		if lockStolen then
-			lockOwned[player] = false
-			savedOk = false
+			if lockStolen then
+				lockOwned[player] = false
+				finalOk = false
+				break
+			end
+			if ok then
+				finalOk = true
+				if shouldRelease then
+					lockOwned[player] = false
+					curProf.SessionLock = nil
+				end
+				break
+			end
+			task.wait(0.4)
+		end
+		lastSaveSuccess[player] = finalOk
+		if shouldRelease or lockStolen then
 			break
 		end
-		if ok then
-			savedOk = true
-			break
-		end
-		task.wait(0.4)
-	end
+	until not pendingSaveFlags[player] and not pendingReleaseFlags[player]
+
+	activeSaves = math.max(0, activeSaves - 1)
 	savingInProgress[player] = nil
-	return savedOk
+	pendingSaveFlags[player] = nil
+	pendingReleaseFlags[player] = nil
+	if closingPlayers[player] then
+		sessionProfiles[player] = nil
+		lastSaveSuccess[player] = nil
+		lockOwned[player] = nil
+		loadingPlayers[player] = nil
+		closingPlayers[player] = nil
+	end
+	return finalOk
 end
 
 function DataManager.HasProcessedReceipt(player: Player, purchaseId: string): boolean
@@ -728,11 +799,18 @@ function DataManager.ResetRunStateForAll()
 end
 
 function DataManager.CleanupPlayer(player: Player)
+	closingPlayers[player] = true
 	DataManager.SavePlayer(player, true)
-	sessionProfiles[player] = nil
-	savingInProgress[player] = nil
-	lockOwned[player] = nil
-	loadingPlayers[player] = nil
+	if not savingInProgress[player] then
+		sessionProfiles[player] = nil
+		savingInProgress[player] = nil
+		pendingSaveFlags[player] = nil
+		pendingReleaseFlags[player] = nil
+		lastSaveSuccess[player] = nil
+		lockOwned[player] = nil
+		loadingPlayers[player] = nil
+		closingPlayers[player] = nil
+	end
 end
 
 function DataManager.Init()
@@ -746,16 +824,27 @@ function DataManager.Init()
 	end)
 
 	game:BindToClose(function()
-		local list = Players:GetPlayers()
-		local remaining = #list
-		for _, player in ipairs(list) do
+		local targets: { Player } = {}
+		local seenIds: { [number]: boolean } = {}
+		for _, player in ipairs(Players:GetPlayers()) do
+			seenIds[player.UserId] = true
+			table.insert(targets, player)
+		end
+		for player in pairs(sessionProfiles) do
+			if not seenIds[player.UserId] then
+				seenIds[player.UserId] = true
+				table.insert(targets, player)
+			end
+		end
+		local remaining = #targets
+		for _, player in ipairs(targets) do
 			task.spawn(function()
 				DataManager.SavePlayer(player, true)
 				remaining -= 1
 			end)
 		end
-		local deadline = os.clock() + (if RunService:IsStudio() then 1.5 else 8.0)
-		while remaining > 0 and os.clock() < deadline do
+		local deadline = os.clock() + (if RunService:IsStudio() then 1.5 else 10.0)
+		while (remaining > 0 or activeSaves > 0) and os.clock() < deadline do
 			task.wait(0.1)
 		end
 	end)
